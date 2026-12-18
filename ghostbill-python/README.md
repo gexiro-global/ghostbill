@@ -10,9 +10,15 @@ Official Python SDK (`0.2.0`) for the self-hosted [GhostBill](https://ghostbill.
 
 ## Installation
 
+Install directly from the [GitHub Release wheel](https://github.com/gexiro-global/ghostbill/releases/tag/sdk-v0.2.0) or from a local checkout:
+
 ```bash
+pip install https://github.com/gexiro-global/ghostbill/releases/download/sdk-v0.2.0/ghostbill-0.2.0-py3-none-any.whl
+# Or from a local checkout:
 pip install -e ./ghostbill-python
 ```
+
+Tagged `sdk-v*` releases also support zero-secret PyPI OIDC Trusted Publishing via `.github/workflows/publish-sdk.yml`.
 
 ## Quickstart (Sync)
 

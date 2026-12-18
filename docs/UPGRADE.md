@@ -1,6 +1,6 @@
 # GhostBill Upgrade Guide
 
-**Applies to:** v1.3-rc4 and later (including upgrades from v1.3-rc3).
+**Applies to:** v1.3.0 and later (including upgrades from v1.3-rc4 / v1.3-rc3).
 **Audience:** self-hosted operators and merchants upgrading their GhostBill deployment.
 **Scope:** safe upgrade and rollback procedures for Docker Compose and source-checkout deployments.
 
@@ -92,10 +92,10 @@ git fetch --all --tags
 git log --oneline -10
 
 # 3. Read CHANGELOG for the target tag BEFORE checkout
-git show v1.3-rc4:CHANGELOG.md | head -40
+git show v1.3.0:CHANGELOG.md | head -40
 
 # 4. Checkout (or merge main) to the target tag
-git checkout v1.3-rc4
+git checkout v1.3.0
 # OR for the moving main branch on a staging host:
 # git pull origin main
 
@@ -143,7 +143,7 @@ cp .env /opt/ghostbill-backups/env_pre-upgrade_$(date +%Y%m%d_%H%M)
 
 # Checkout the target tag/commit
 git fetch --all --tags
-git checkout v1.3-rc4
+git checkout v1.3.0
 
 # Optional: run the local CI gate on a staging clone
 bash scripts/ci-test.sh

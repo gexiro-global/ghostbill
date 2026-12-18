@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: GhostBill Version / Tag
-      placeholder: v1.3-rc4
+      placeholder: v1.3.0
     validations:
       required: true
   - type: textarea

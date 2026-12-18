@@ -1,8 +1,8 @@
 # GhostBill Merchant Cookbook
 
-**Version:** v1.3-rc4
+**Version:** v1.3.0
 **Audience:** merchants integrating GhostBill into checkout, billing, or e-commerce platforms.
-**Status:** audited release candidate. Verify every endpoint against the deployed [API reference](./API.md) before going live.
+**Status:** General Availability (`v1.3.0`). Verify every endpoint against the deployed [API reference](./API.md) before going live.
 
 This cookbook is task-oriented: it shows complete end-to-end flows you can copy, adapt, and run. For the full endpoint reference see [`API.md`](./API.md). For webhook event schemas and signature verification helpers see [`WEBHOOKS.md`](./WEBHOOKS.md).
 

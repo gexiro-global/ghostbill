@@ -34,6 +34,10 @@ Custodial gateways charge 0.5-2% per transaction and retain custody risk. Genera
 - **Reorg-safe confirmed settlement:** Mempool transactions trigger immediate UX updates, while invoice settlement waits for 10 confirmations and automatically reverts invoices if an orphaned payment disappears during a chain reorganization.
 - **Tor-native privacy:** Runs as a Tor hidden service by default, routes outbound webhooks and price lookups via SOCKS5 Tor, strips sensitive tokens from logs, and collects zero analytics.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gexiro-global/ghostbill/main/assets/ghostbill_dashboard_overview.png" alt="GhostBill Merchant Dashboard Overview" width="100%" />
+</p>
+
 ---
 
 ## Capabilities & Protocol Footprint

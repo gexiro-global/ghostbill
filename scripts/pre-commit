@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# GhostBill — Git pre-commit hook
+# GhostBill - Git pre-commit hook
 # Runs ruff check + format on staged Python files with each subproject's config
 # Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 
 set -e
 
-RUFF="/usr/local/bin/ruff"
+RUFF="$(command -v ruff || echo /usr/local/bin/ruff)"
 
 STAGED_PY=$(git diff --cached --name-only --diff-filter=ACM | grep '\.py$' || true)
 

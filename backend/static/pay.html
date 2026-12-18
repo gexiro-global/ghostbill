@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GhostBill — Pay Invoice</title>
+    <title>GhostBill - Pay Invoice</title>
     <meta name="robots" content="noindex, nofollow">
     <style>
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,7 +48,7 @@
             padding: 24px;
         }
 
-        /* ── Noise overlay ── */
+        /* Noise overlay */
         body::before {
             content: '';
             position: fixed;
@@ -58,7 +58,7 @@
             z-index: 9999;
         }
 
-        /* ── Logo ── */
+        /* Logo */
         .logo {
             font-family: var(--mono);
             font-weight: 700;
@@ -71,7 +71,7 @@
 
         .logo span { color: var(--accent); }
 
-        /* ── Card ── */
+        /* Card */
         .pay-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
@@ -82,7 +82,7 @@
             position: relative;
         }
 
-        /* ── Status Bar (top of card) ── */
+        /* Status Bar (top of card) */
         .status-bar {
             display: flex;
             align-items: center;
@@ -114,6 +114,15 @@
         .status-badge.late_paid { background: var(--yellow-dim); color: var(--yellow); }
         .status-badge.cancelled { background: rgba(85, 85, 104, 0.15); color: var(--text-muted); }
 
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
         .countdown {
             font-family: var(--mono);
             font-size: 0.8rem;
@@ -122,7 +131,7 @@
 
         .countdown.urgent { color: var(--red); }
 
-        /* ── Amount ── */
+        /* Amount */
         .amount-section {
             text-align: center;
             margin-bottom: 24px;
@@ -153,7 +162,7 @@
             margin-top: 8px;
         }
 
-        /* ── QR Code ── */
+        /* QR Code */
         .qr-section {
             display: flex;
             justify-content: center;
@@ -174,7 +183,7 @@
             height: 200px;
         }
 
-        /* ── Address ── */
+        /* Address */
         .address-section {
             margin-bottom: 24px;
         }
@@ -230,7 +239,7 @@
             color: var(--green);
         }
 
-        /* ── Confirmations ── */
+        /* Confirmations */
         .confirmations-section {
             margin-bottom: 24px;
         }
@@ -273,7 +282,7 @@
             background: var(--green);
         }
 
-        /* ── Terminal states ── */
+        /* Terminal states */
         .terminal-icon {
             text-align: center;
             font-size: 3rem;
@@ -293,7 +302,7 @@
             color: var(--text-muted);
         }
 
-        /* ── Paid amount info ── */
+        /* Paid amount info */
         .paid-info {
             background: var(--bg-secondary);
             border: 1px solid var(--border);
@@ -322,7 +331,7 @@
             color: var(--text-secondary);
         }
 
-        /* ── Footer ── */
+        /* Footer */
         .pay-footer {
             margin-top: 24px;
             text-align: center;
@@ -342,7 +351,7 @@
             text-decoration: underline;
         }
 
-        /* ── Loading ── */
+        /* Loading */
         .loading {
             text-align: center;
             padding: 60px 0;
@@ -366,7 +375,7 @@
             color: var(--text-secondary);
         }
 
-        /* ── Error ── */
+        /* Error */
         .error-state {
             text-align: center;
             padding: 40px 0;
@@ -374,10 +383,10 @@
 
         .error-state .terminal-icon { color: var(--red); }
 
-        /* ── Hidden ── */
+        /* Hidden */
         .hidden { display: none !important; }
 
-        /* ── Responsive ── */
+        /* Responsive */
         @media (max-width: 480px) {
             body { padding: 16px; }
             .pay-card { padding: 24px 20px; }
@@ -392,31 +401,26 @@
 <div class="logo">Ghost<span>Bill</span></div>
 
 <div class="pay-card">
-    <!-- Loading state -->
     <div id="loading-state" class="loading">
         <div class="spinner"></div>
         <p class="loading-text">Loading invoice...</p>
     </div>
 
-    <!-- Error state -->
     <div id="error-state" class="error-state hidden">
-        <div class="terminal-icon">⚠</div>
+        <div class="terminal-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
         <p class="terminal-message">Invoice not found</p>
         <p class="terminal-submessage">This invoice may not exist or has been removed.</p>
     </div>
 
-    <!-- Invoice content -->
     <div id="invoice-content" class="hidden">
-        <!-- Status bar -->
         <div class="status-bar">
             <div id="status-badge" class="status-badge pending">
-                <span id="status-dot">●</span>
+                <span id="status-dot" class="status-dot" aria-hidden="true"></span>
                 <span id="status-text">Pending</span>
             </div>
             <div id="countdown" class="countdown"></div>
         </div>
 
-        <!-- Amount -->
         <div class="amount-section">
             <div class="amount-xmr">
                 <span id="amount-xmr">0.000000000000</span>
@@ -426,16 +430,13 @@
             <div id="description" class="description"></div>
         </div>
 
-        <!-- Payment section (QR + address) — hidden on terminal states -->
         <div id="payment-section">
-            <!-- QR Code (server-side SVG) -->
             <div class="qr-section">
                 <div class="qr-wrapper">
                     <div id="qr-code"></div>
                 </div>
             </div>
 
-            <!-- Address -->
             <div class="address-section">
                 <div class="address-label">Send to address</div>
                 <div class="address-box">
@@ -445,7 +446,6 @@
             </div>
         </div>
 
-        <!-- Confirmations (shown when payment detected) -->
         <div id="confirmations-section" class="confirmations-section hidden">
             <div class="confirmations-header">
                 <span class="confirmations-label">Confirmations</span>
@@ -456,7 +456,6 @@
             </div>
         </div>
 
-        <!-- Paid amount info (shown for partial/overpaid) -->
         <div id="paid-info" class="paid-info hidden">
             <div class="paid-info-row">
                 <span class="paid-info-label">Required</span>
@@ -468,7 +467,6 @@
             </div>
         </div>
 
-        <!-- Terminal state message -->
         <div id="terminal-state" class="hidden">
             <div id="terminal-icon" class="terminal-icon"></div>
             <p id="terminal-message" class="terminal-message"></p>
@@ -478,26 +476,25 @@
 </div>
 
 <div class="pay-footer">
-    <p>Powered by <a href="/">GhostBill</a> — Privacy-first Monero billing</p>
+    <p>Powered by <a href="/">GhostBill</a> - Non-custodial Monero billing</p>
 </div>
 
 <script>
 /**
  * GhostBill Payment Page
- * Standalone vanilla JS — zero external dependencies, Tor-safe
- * QR code generated server-side (segno library)
- * Phase 7B: SSE real-time with polling fallback
+ * Standalone vanilla JS checkout with zero external dependencies (Tor-safe).
+ * Uses server-rendered QR SVGs and SSE with polling fallback.
  */
 (function() {
     'use strict';
 
-    // ── Config ──────────────────────────────────────────────────────────────────
+    // Config
     var POLL_INTERVAL = 5000;
     var COUNTDOWN_INTERVAL = 1000;
     var TERMINAL_STATUSES = ['paid', 'expired', 'cancelled'];
     var SSE_RECONNECT_DELAY = 3000;
 
-    // ── State ───────────────────────────────────────────────────────────────────
+    // State
     var invoiceId = null;
     var invoiceData = null;
     var pollTimer = null;
@@ -505,7 +502,7 @@
     var eventSource = null;
     var sseActive = false;
 
-    // ── DOM refs ────────────────────────────────────────────────────────────────
+    // DOM refs
     var els = {};
 
     function initRefs() {
@@ -523,7 +520,6 @@
         }
     }
 
-    // ── Extract invoice ID from URL ─────────────────────────────────────────
     function getInvoiceId() {
         var parts = window.location.pathname.split('/');
         for (var i = 0; i < parts.length; i++) {
@@ -534,7 +530,6 @@
         return null;
     }
 
-    // ── API call ────────────────────────────────────────────────────────────────
     function fetchInvoice(callback) {
         var xhr = new XMLHttpRequest();
         xhr.open('GET', '/v1/invoices/' + invoiceId + '/public', true);
@@ -556,7 +551,6 @@
         xhr.send();
     }
 
-    // ── Render invoice ──────────────────────────────────────────────────────────
     function render(data) {
         invoiceData = data;
         var st = data.status;
@@ -618,7 +612,7 @@
             els['paid-info'].classList.add('hidden');
         }
 
-        // QR code (only for pending — server-side SVG)
+        // QR code (pending only, server-side SVG)
         if (isWaiting && data.qr_svg) {
             els['qr-code'].innerHTML = data.qr_svg;
             els['payment-section'].classList.remove('hidden');
@@ -693,7 +687,6 @@
         return val.toFixed(12);
     }
 
-    // ── Countdown ───────────────────────────────────────────────────────────────
     function startCountdown(expiresAt) {
         if (countdownTimer) clearInterval(countdownTimer);
 
@@ -732,10 +725,10 @@
 
     function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
-    // ── SSE (Phase 7B) ─────────────────────────────────────────────────────────
+    // SSE stream with polling fallback
     function connectSSE() {
         if (typeof EventSource === 'undefined') {
-            // Browser doesn't support SSE — use polling
+            // Fallback when EventSource is unavailable
             startPolling();
             return;
         }
@@ -758,7 +751,7 @@
         });
 
         eventSource.onerror = function() {
-            // SSE failed — fall back to polling
+            // SSE failed - fall back to polling
             disconnectSSE();
             setTimeout(function() {
                 // Try SSE again after delay; if still fails, polling continues
@@ -782,7 +775,6 @@
         sseActive = false;
     }
 
-    // ── Polling (fallback) ───────────────────────────────────────────────────
     function startPolling() {
         if (pollTimer) return;
         poll();
@@ -808,7 +800,6 @@
         });
     }
 
-    // ── Copy to clipboard ───────────────────────────────────────────────────
     window.copyAddress = function() {
         if (!invoiceData || !invoiceData.address) return;
 
@@ -853,7 +844,6 @@
         }, 2000);
     }
 
-    // ── Init ────────────────────────────────────────────────────────────────────
     function init() {
         initRefs();
         invoiceId = getInvoiceId();

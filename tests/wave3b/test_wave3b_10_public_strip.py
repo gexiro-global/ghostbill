@@ -6,7 +6,7 @@ SOURCE = Path("backend/app/api/routes/public_invoice.py")
 def test_public_invoice_strips_description_and_fiat_by_default():
     source = SOURCE.read_text()
     fetch_start = source.index("async def _fetch_invoice_public_data")
-    public_start = source.index("# ── Public Invoice Data")
+    public_start = source.index("# Public Invoice Data")
     fetch_body = source[fetch_start:public_start]
     base_payload = fetch_body[fetch_body.index("data = {") : fetch_body.index("if metadata.get")]
     assert '"fiat_amount"' not in base_payload

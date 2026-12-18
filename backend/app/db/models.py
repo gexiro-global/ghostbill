@@ -27,7 +27,7 @@ class Base(DeclarativeBase):
     pass
 
 
-# ── Enums ──────────────────────────────────────────────────────────────────────────────────
+# Enums
 
 
 class InvoiceStatus(str, enum.Enum):
@@ -52,17 +52,17 @@ class SubscriptionStatus(str, enum.Enum):
     past_due = "past_due"
     cancelled = "cancelled"
     expired = "expired"
-    trialing = "trialing"  # Phase 8A
+    trialing = "trialing"
 
 
 class WebhookStatus(str, enum.Enum):
     pending = "pending"
     delivered = "delivered"
     failed = "failed"
-    dead_lettered = "dead_lettered"  # Phase 6B: DLQ
+    dead_lettered = "dead_lettered"
 
 
-# ── Models ─────────────────────────────────────────────────────────────────────────────────
+# Models
 
 
 class Merchant(Base):
@@ -78,7 +78,7 @@ class Merchant(Base):
     environment: Mapped[str] = mapped_column(String(10), nullable=False, default="test")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     metadata_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    # Phase 8B: prepay plan configuration
+    # Prepay plan configuration
     prepay_plans: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -227,19 +227,19 @@ class Subscription(Base):
     grace_days_hard: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
     next_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Phase 8A: Trial periods
+    # Trial periods
     trial_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     trial_end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     metadata_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    # Phase 6A: billing anchor (deterministic renewal, no drift)
+    # Billing anchor (deterministic renewal, no drift)
     billing_anchor_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    # Phase 6A: pending changes (applied at next renewal)
+    # Pending changes (applied at next renewal)
     pending_amount_atomic: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     pending_amount_xmr: Mapped[Decimal | None] = mapped_column(Numeric(18, 12), nullable=True)
     pending_interval_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pending_grace_soft: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pending_grace_hard: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # Phase 8B: pre-payment tracking
+    # Pre-payment tracking
     prepaid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     prepay_invoice_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("invoices.id", ondelete="RESTRICT"), nullable=True
@@ -292,7 +292,7 @@ class SubscriptionPayment(Base):
     )
 
 
-# Phase 6C: Renewal event audit trail
+# Renewal event audit trail
 class SubscriptionRenewalEvent(Base):
     """Audit log for every renewal attempt: success, skip, failure, grace."""
 
@@ -406,7 +406,7 @@ class WebhookDelivery(Base):
 
 
 class WebhookDeadLetter(Base):
-    """Phase 6B: Dead Letter Queue for webhook deliveries that exhausted retries."""
+    """Dead Letter Queue for webhook deliveries that exhausted retries."""
 
     __tablename__ = "webhook_dead_letters"
 

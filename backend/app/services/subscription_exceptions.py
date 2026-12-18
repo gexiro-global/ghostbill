@@ -1,12 +1,12 @@
 """Subscription exceptions and state machine constants.
 
 Used by subscription_service, subscription_renewal, routes, and renewer task.
-Phase 6C: SkipRenewalError now carries result_type for event logging.
+SkipRenewalError carries result_type for renewal event logging.
 """
 
 from app.db.models import SubscriptionStatus
 
-# ── State Machine ────────────────────────────────────────────────────────────
+# State Machine
 
 VALID_TRANSITIONS: dict[SubscriptionStatus, list[SubscriptionStatus]] = {
     SubscriptionStatus.active: [
@@ -23,7 +23,7 @@ VALID_TRANSITIONS: dict[SubscriptionStatus, list[SubscriptionStatus]] = {
         SubscriptionStatus.expired,
         SubscriptionStatus.cancelled,
     ],
-    SubscriptionStatus.trialing: [  # Phase 8A
+    SubscriptionStatus.trialing: [
         SubscriptionStatus.active,
         SubscriptionStatus.cancelled,
     ],
@@ -43,12 +43,12 @@ def transition_subscription_status(sub, new_status: SubscriptionStatus) -> None:
         return
 
     if new_status not in VALID_TRANSITIONS.get(sub.status, []):
-        raise SubscriptionStateError(f"Invalid subscription transition: {sub.status.value} → {new_status.value}")
+        raise SubscriptionStateError(f"Invalid subscription transition: {sub.status.value} -> {new_status.value}")
 
     sub.status = new_status
 
 
-# ── Exceptions ──────────────────────────────────────────────────────────────
+# Exceptions
 
 
 class SubscriptionError(Exception):
@@ -76,9 +76,9 @@ class SubscriptionStateError(SubscriptionError):
 
 
 class SkipRenewalError(SubscriptionError):
-    """Renewal skipped — unpaid invoice exists or already renewed.
+    """Renewal skipped - unpaid invoice exists or already renewed.
 
-    Phase 6C: carries result_type for event logging.
+    Carries result_type for renewal event logging.
     """
 
     def __init__(self, message: str = "", result_type: str = "skipped"):

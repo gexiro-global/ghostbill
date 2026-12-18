@@ -15,7 +15,7 @@ import logging
 import re
 from typing import Pattern
 
-# Compiled redaction patterns (order matters — most specific first)
+# Compiled redaction patterns (order matters - most specific first)
 REDACTION_RULES: list[tuple[Pattern[str], str]] = [
     # GhostBill API keys: gb_live_<32hex> or gb_test_<32hex>
     (

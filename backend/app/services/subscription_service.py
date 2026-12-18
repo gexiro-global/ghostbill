@@ -1,12 +1,12 @@
-"""Subscription service — create, get, list, state transitions.
+"""Subscription service - create, get, list, state transitions.
 
 Split modules:
-    subscription_update.py — pending changes (PATCH)
-    subscription_renewal.py — invoice creation, billing anchor
-    subscription_grace.py — grace periods, payment hook
-    subscription_exceptions.py — errors, state machine
+    subscription_update.py - pending changes (PATCH)
+    subscription_renewal.py - invoice creation, billing anchor
+    subscription_grace.py - grace periods, payment hook
+    subscription_exceptions.py - errors, state machine
 
-Phase 6B: fires subscription.paused/resumed webhook events.
+Fires subscription.paused and subscription.resumed webhook events.
 """
 
 import logging
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 class SubscriptionService:
     """Subscription lifecycle management."""
 
-    # ── Create ───────────────────────────────────────────────────────
+    # Create
 
     async def create_subscription(
         self,
@@ -84,7 +84,7 @@ class SubscriptionService:
         now = datetime.now(timezone.utc)
         next_due = start_at if start_at else now
 
-        # Phase 8A: Trial period handling
+        # Trial period handling
         is_trial = trial_days is not None and trial_days > 0
         if is_trial:
             initial_status = SubscriptionStatus.trialing
@@ -130,7 +130,7 @@ class SubscriptionService:
 
         return sub
 
-    # ── Get / List ────────────────────────────────────────────────────
+    # Get / List
 
     async def get_subscription(
         self,
@@ -209,7 +209,7 @@ class SubscriptionService:
         )
         return subs, total
 
-    # ── State Transitions (with webhook events) ───────────────────
+    # State Transitions (with webhook events)
 
     async def pause_subscription(
         self,
@@ -222,7 +222,7 @@ class SubscriptionService:
             raise SubscriptionStateError(f"Cannot pause subscription with status '{sub.status.value}'.")
         transition_subscription_status(sub, SubscriptionStatus.paused)
         await db.flush()
-        # Phase 6B: fire subscription.paused event
+        # Fire subscription.paused event
         await self._fire_lifecycle_event(db, "subscription.paused", sub, reason="merchant_action")
         return sub
 
@@ -240,7 +240,7 @@ class SubscriptionService:
             sub.next_due_at = now
         transition_subscription_status(sub, SubscriptionStatus.active)
         await db.flush()
-        # Phase 6B: fire subscription.resumed event
+        # Fire subscription.resumed event
         await self._fire_lifecycle_event(db, "subscription.resumed", sub, reason="merchant_action")
         return sub
 
@@ -299,7 +299,7 @@ class SubscriptionService:
         )
         return sub
 
-    # ── Helpers ─────────────────────────────────────────────────────
+    # Helpers
 
     async def _get_for_update(
         self,

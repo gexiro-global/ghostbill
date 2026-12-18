@@ -1,11 +1,11 @@
 """Pydantic schemas for analytics API responses.
 
-Phase 7A: Revenue charts, invoice breakdown, subscription metrics.
+Revenue charts, invoice breakdown, and subscription metrics.
 """
 
 from pydantic import BaseModel, Field
 
-# ── Revenue ────────────────────────────────────────────────────────────
+# Revenue
 
 
 class RevenueDayPoint(BaseModel):
@@ -27,7 +27,7 @@ class RevenueResponse(BaseModel):
     total_payments: int = Field(..., description="Total confirmed payments")
 
 
-# ── Invoice Stats ──────────────────────────────────────────────────────
+# Invoice Stats
 
 
 class InvoiceStatusCount(BaseModel):
@@ -43,7 +43,7 @@ class InvoiceStatsResponse(BaseModel):
     period_days: int = Field(..., description="Lookback period in days")
 
 
-# ── Subscription Metrics ───────────────────────────────────────────────
+# Subscription Metrics
 
 
 class SubscriptionMetricsResponse(BaseModel):

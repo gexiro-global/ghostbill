@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GhostBill CLI — Command-line management tool.
+GhostBill CLI - Command-line management tool.
 
 Usage:
     python ghostbill-cli.py --help
@@ -10,17 +10,16 @@ Usage:
     python ghostbill-cli.py status
 
 Environment variables:
-    GHOSTBILL_API_KEY    — API key (gb_live_... or gb_test_...)
-    GHOSTBILL_URL        — Backend URL (default: http://127.0.0.1:8013)
+    GHOSTBILL_API_KEY    - API key (gb_live_... or gb_test_...)
+    GHOSTBILL_URL        - Backend URL (default: http://127.0.0.1:8013)
 
 Flags:
-    --tor                — Route requests through Tor SOCKS5 proxy (127.0.0.1:9050)
-    --key KEY            — Override API key
-    --url URL            — Override backend URL
+    --tor                - Route requests through Tor SOCKS5 proxy (127.0.0.1:9050)
+    --key KEY            - Override API key
+    --url URL            - Override backend URL
 """
 
 import json
-import os
 import sys
 from datetime import datetime
 from decimal import Decimal
@@ -32,7 +31,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-# ─── Globals ─────────────────────────────────────────────────────────────────
+# Globals
 
 console = Console()
 
@@ -42,7 +41,7 @@ TOR_PROXY = "socks5://127.0.0.1:9050"
 PICONERO = 10**12
 
 
-# ─── Helpers ─────────────────────────────────────────────────────────────────
+# Helpers
 
 
 def get_client(ctx: click.Context) -> httpx.Client:
@@ -81,7 +80,7 @@ def format_xmr(atomic: int) -> str:
 def format_time(iso_str: str | None) -> str:
     """Format ISO datetime string for display."""
     if not iso_str:
-        return "—"
+        return "-"
     try:
         dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
         return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -121,7 +120,7 @@ def handle_error(resp: httpx.Response) -> None:
     sys.exit(1)
 
 
-# ─── Main Group ──────────────────────────────────────────────────────────────
+# Main Group
 
 
 @click.group()
@@ -145,17 +144,17 @@ def handle_error(resp: httpx.Response) -> None:
 )
 @click.pass_context
 def cli(ctx, url, key, tor):
-    """GhostBill CLI — Monero payment gateway management."""
+    """GhostBill CLI - Monero payment gateway management."""
     ctx.ensure_object(dict)
     ctx.obj["url"] = url or DEFAULT_URL
     ctx.obj["key"] = key
     ctx.obj["tor"] = tor
 
     if tor:
-        console.print("[dim]🧅 Tor proxy enabled[/dim]")
+        console.print("[dim][TOR] Tor proxy enabled[/dim]")
 
 
-# ─── Register ────────────────────────────────────────────────────────────────
+# Register
 
 
 @cli.command()
@@ -199,12 +198,12 @@ def register(ctx, address, view_key, name, email, webhook_url):
     panel_text.append(f"  Test: {data['api_keys']['test']}\n", style="cyan")
     panel_text.append("\nWebhook Secret:\n", style="bold yellow")
     panel_text.append(f"  {data['webhook_secret']}\n", style="magenta")
-    panel_text.append("\n⚠  Store these securely! They will NOT be shown again.", style="bold red")
+    panel_text.append("\n[WARN] Store these securely. They will NOT be shown again.", style="bold red")
 
-    console.print(Panel(panel_text, title="✅ Merchant Registered", border_style="green"))
+    console.print(Panel(panel_text, title="Merchant Registered", border_style="green"))
 
 
-# ─── Status ──────────────────────────────────────────────────────────────────
+# Status
 
 
 @cli.command()
@@ -222,18 +221,18 @@ def status(ctx):
             resp = client.get("/health")
             if resp.status_code == 200:
                 data = resp.json()
-                console.print(f"  Health:  [green]✓ {data['status']}[/green] (v{data.get('version', '?')})")
+                console.print(f"  Health:  [green]OK: {data['status']}[/green] (v{data.get('version', '?')})")
             else:
-                console.print(f"  Health:  [red]✗ HTTP {resp.status_code}[/red]")
+                console.print(f"  Health:  [red]FAIL: HTTP {resp.status_code}[/red]")
 
             # Price
             price_resp = client.get("/v1/price")
             if price_resp.status_code == 200:
                 price_data = price_resp.json()
                 usd = price_data.get("xmr_usd") or price_data.get("usd", "N/A")
-                console.print(f"  Price:   [green]✓[/green] XMR/USD = {usd}")
+                console.print(f"  Price:   [green][OK][/green] XMR/USD = {usd}")
             else:
-                console.print(f"  Price:   [yellow]⚠ HTTP {price_resp.status_code}[/yellow]")
+                console.print(f"  Price:   [yellow][WARN] HTTP {price_resp.status_code}[/yellow]")
 
             # Auth (if key set)
             key = ctx.obj.get("key")
@@ -244,23 +243,23 @@ def status(ctx):
                 )
                 if me_resp.status_code == 200:
                     me = me_resp.json()
-                    console.print(f"  Auth:    [green]✓[/green] Merchant: {me['name']} ({me['id'][:8]}...)")
+                    console.print(f"  Auth:    [green][OK][/green] Merchant: {me['name']} ({me['id'][:8]}...)")
                 else:
-                    console.print(f"  Auth:    [red]✗ HTTP {me_resp.status_code}[/red]")
+                    console.print(f"  Auth:    [red][ERR] HTTP {me_resp.status_code}[/red]")
             else:
-                console.print("  Auth:    [dim]— No API key set[/dim]")
+                console.print("  Auth:    [dim]- No API key set[/dim]")
 
         console.print()
 
     except httpx.ConnectError as exc:
-        console.print(f"  [red]✗ Connection failed: {exc}[/red]")
+        console.print(f"  [red][ERR] Connection failed: {exc}[/red]")
         sys.exit(1)
     except Exception as exc:
-        console.print(f"  [red]✗ Error: {exc}[/red]")
+        console.print(f"  [red][ERR] Error: {exc}[/red]")
         sys.exit(1)
 
 
-# ─── Invoice Group ───────────────────────────────────────────────────────────
+# Invoice Group
 
 
 @cli.group()
@@ -308,8 +307,8 @@ def invoice_create(ctx, amount, description, expires_in, metadata):
     table.add_row("Amount Atomic", f"{inv['amount_atomic']:,}")
     if inv.get("fiat_amount"):
         table.add_row("Fiat", f"${inv['fiat_amount']} {inv.get('fiat_currency', 'USD')}")
-    table.add_row("Address", inv["address"] or "—")
-    table.add_row("Address Index", str(inv.get("address_index", "—")))
+    table.add_row("Address", inv["address"] or "-")
+    table.add_row("Address Index", str(inv.get("address_index", "-")))
     table.add_row("Expires", format_time(inv["expires_at"]))
     if inv.get("description"):
         table.add_row("Description", inv["description"])
@@ -320,14 +319,16 @@ def invoice_create(ctx, amount, description, expires_in, metadata):
 @invoice.command("list")
 @click.option("--status", "inv_status", default=None, help="Filter by status")
 @click.option("--limit", default=20, type=int, help="Max results (1-100)")
-@click.option("--offset", default=0, type=int, help="Offset for pagination")
+@click.option("--starting-after", default=None, help="Cursor ID from previous page")
 @click.pass_context
-def invoice_list(ctx, inv_status, limit, offset):
+def invoice_list(ctx, inv_status, limit, starting_after):
     """List invoices."""
     client = get_client(ctx)
     headers = get_headers(ctx)
 
-    params = {"limit": limit, "offset": offset}
+    params = {"limit": limit}
+    if starting_after:
+        params["starting_after"] = starting_after
     if inv_status:
         params["status"] = inv_status
 
@@ -338,8 +339,9 @@ def invoice_list(ctx, inv_status, limit, offset):
         handle_error(resp)
 
     data = resp.json()
+    items = data.get("data", [])
 
-    table = Table(title=f"Invoices (total: {data['total']})")
+    table = Table(title=f"Invoices (showing {len(items)})")
     table.add_column("ID", style="dim", max_width=12)
     table.add_column("Amount XMR", justify="right")
     table.add_column("Status")
@@ -347,19 +349,19 @@ def invoice_list(ctx, inv_status, limit, offset):
     table.add_column("Expires", max_width=20)
     table.add_column("Description", max_width=25)
 
-    for inv in data["invoices"]:
+    for inv in items:
         table.add_row(
             inv["id"][:12] + "...",
             inv["amount_xmr"],
             status_color(inv["status"]),
             format_time(inv["created_at"]),
             format_time(inv["expires_at"]),
-            (inv.get("description") or "—")[:25],
+            (inv.get("description") or "-")[:25],
         )
 
     console.print(table)
-    if data["total"] > limit:
-        console.print(f"[dim]Showing {len(data['invoices'])}/{data['total']}. Use --offset for more.[/dim]")
+    if data.get("has_more") and items:
+        console.print(f"[dim]More results available. Use --starting-after {items[-1]['id']} for the next page.[/dim]")
 
 
 @invoice.command("get")
@@ -389,10 +391,10 @@ def invoice_get(ctx, invoice_id):
     table.add_row("Amount Atomic", f"{inv['amount_atomic']:,}")
     if inv.get("fiat_amount"):
         table.add_row("Fiat Amount", f"${inv['fiat_amount']} {inv.get('fiat_currency', '')}")
-        table.add_row("Fiat Rate", str(inv.get("fiat_rate", "—")))
-    table.add_row("Address", inv.get("address") or "—")
-    table.add_row("Address Index", str(inv.get("address_index", "—")))
-    table.add_row("Description", inv.get("description") or "—")
+        table.add_row("Fiat Rate", str(inv.get("fiat_rate", "-")))
+    table.add_row("Address", inv.get("address") or "-")
+    table.add_row("Address Index", str(inv.get("address_index", "-")))
+    table.add_row("Description", inv.get("description") or "-")
     table.add_row("Created", format_time(inv["created_at"]))
     table.add_row("Expires", format_time(inv["expires_at"]))
     table.add_row("Paid At", format_time(inv.get("paid_at")))
@@ -419,10 +421,10 @@ def invoice_cancel(ctx, invoice_id):
         handle_error(resp)
 
     inv = resp.json()
-    console.print(f"[green]✓[/green] Invoice {inv['id'][:12]}... cancelled")
+    console.print(f"[green][OK][/green] Invoice {inv['id'][:12]}... cancelled")
 
 
-# ─── Payments ────────────────────────────────────────────────────────────────
+# Payments
 
 
 @cli.group()
@@ -435,14 +437,16 @@ def payments():
 @click.option("--invoice-id", default=None, help="Filter by invoice ID")
 @click.option("--status", "pay_status", default=None, help="Filter by status")
 @click.option("--limit", default=20, type=int)
-@click.option("--offset", default=0, type=int)
+@click.option("--starting-after", default=None, help="Cursor ID from previous page")
 @click.pass_context
-def payments_list(ctx, invoice_id, pay_status, limit, offset):
+def payments_list(ctx, invoice_id, pay_status, limit, starting_after):
     """List payments."""
     client = get_client(ctx)
     headers = get_headers(ctx)
 
-    params = {"limit": limit, "offset": offset}
+    params = {"limit": limit}
+    if starting_after:
+        params["starting_after"] = starting_after
     if invoice_id:
         params["invoice_id"] = invoice_id
     if pay_status:
@@ -455,8 +459,9 @@ def payments_list(ctx, invoice_id, pay_status, limit, offset):
         handle_error(resp)
 
     data = resp.json()
+    items = data.get("data", [])
 
-    table = Table(title=f"Payments (total: {data['total']})")
+    table = Table(title=f"Payments (showing {len(items)})")
     table.add_column("ID", style="dim", max_width=12)
     table.add_column("Invoice", style="dim", max_width=12)
     table.add_column("TX Hash", max_width=16)
@@ -465,7 +470,7 @@ def payments_list(ctx, invoice_id, pay_status, limit, offset):
     table.add_column("Confirmations", justify="right")
     table.add_column("Detected", max_width=20)
 
-    for p in data["payments"]:
+    for p in items:
         table.add_row(
             p["id"][:12] + "...",
             p["invoice_id"][:12] + "...",
@@ -473,10 +478,12 @@ def payments_list(ctx, invoice_id, pay_status, limit, offset):
             p["amount_xmr"],
             status_color(p["status"]),
             str(p["confirmations"]),
-            format_time(p["detected_at"]),
+            format_time(p.get("detected_at")),
         )
 
     console.print(table)
+    if data.get("has_more") and items:
+        console.print(f"[dim]More results available. Use --starting-after {items[-1]['id']} for the next page.[/dim]")
 
 
 @payments.command("get")
@@ -506,14 +513,14 @@ def payments_get(ctx, payment_id):
     table.add_row("Amount Atomic", f"{p['amount_atomic']:,}")
     table.add_row("Status", status_color(p["status"]))
     table.add_row("Confirmations", str(p["confirmations"]))
-    table.add_row("Block Height", str(p.get("block_height") or "—"))
+    table.add_row("Block Height", str(p.get("block_height") or "-"))
     table.add_row("Detected", format_time(p["detected_at"]))
     table.add_row("Confirmed", format_time(p.get("confirmed_at")))
 
     console.print(table)
 
 
-# ─── Webhooks ────────────────────────────────────────────────────────────────
+# Webhooks
 
 
 @cli.group()
@@ -526,14 +533,16 @@ def webhooks():
 @click.option("--invoice-id", default=None, help="Filter by invoice ID")
 @click.option("--status", "wh_status", default=None, help="Filter by status")
 @click.option("--limit", default=20, type=int)
-@click.option("--offset", default=0, type=int)
+@click.option("--starting-after", default=None, help="Cursor ID from previous page")
 @click.pass_context
-def webhooks_list(ctx, invoice_id, wh_status, limit, offset):
+def webhooks_list(ctx, invoice_id, wh_status, limit, starting_after):
     """List webhook deliveries."""
     client = get_client(ctx)
     headers = get_headers(ctx)
 
-    params = {"limit": limit, "offset": offset}
+    params = {"limit": limit}
+    if starting_after:
+        params["starting_after"] = starting_after
     if invoice_id:
         params["invoice_id"] = invoice_id
     if wh_status:
@@ -546,8 +555,9 @@ def webhooks_list(ctx, invoice_id, wh_status, limit, offset):
         handle_error(resp)
 
     data = resp.json()
+    items = data.get("data", [])
 
-    table = Table(title=f"Webhook Deliveries (total: {data['total']})")
+    table = Table(title=f"Webhook Deliveries (showing {len(items)})")
     table.add_column("ID", style="dim", max_width=12)
     table.add_column("Event")
     table.add_column("Status")
@@ -555,17 +565,19 @@ def webhooks_list(ctx, invoice_id, wh_status, limit, offset):
     table.add_column("Response", justify="right")
     table.add_column("Created", max_width=20)
 
-    for w in data["webhooks"]:
+    for w in items:
         table.add_row(
             w["id"][:12] + "...",
             w["event_type"],
             status_color(w["status"]),
             str(w["attempts"]),
-            str(w.get("response_code") or "—"),
-            format_time(w["created_at"]),
+            str(w.get("response_code") or "-"),
+            format_time(w.get("created_at")),
         )
 
     console.print(table)
+    if data.get("has_more") and items:
+        console.print(f"[dim]More results available. Use --starting-after {items[-1]['id']} for the next page.[/dim]")
 
 
 @webhooks.command("get")
@@ -591,9 +603,9 @@ def webhooks_get(ctx, delivery_id):
     table.add_row("ID", w["id"])
     table.add_row("Event", w["event_type"])
     table.add_row("Status", status_color(w["status"]))
-    table.add_row("URL", w.get("url", "—"))
+    table.add_row("URL", w.get("url", "-"))
     table.add_row("Attempts", f"{w['attempts']}/{w.get('max_attempts', 7)}")
-    table.add_row("Response Code", str(w.get("response_code") or "—"))
+    table.add_row("Response Code", str(w.get("response_code") or "-"))
     table.add_row("Created", format_time(w["created_at"]))
 
     if w.get("payload"):
@@ -616,10 +628,10 @@ def webhooks_retry(ctx, delivery_id):
     if resp.status_code != 200:
         handle_error(resp)
 
-    console.print(f"[green]✓[/green] Webhook {delivery_id[:12]}... queued for retry")
+    console.print(f"[green][OK][/green] Webhook {delivery_id[:12]}... queued for retry")
 
 
-# ─── API Keys ────────────────────────────────────────────────────────────────
+# API Keys
 
 
 @cli.group(name="api-keys")
@@ -660,12 +672,12 @@ def api_keys_list(ctx):
     table.add_column("Last Used", max_width=20)
 
     for k in keys:
-        active = "[green]✓[/green]" if k.get("is_active", True) else "[red]✗[/red]"
+        active = "[green][OK][/green]" if k.get("is_active", True) else "[red][ERR][/red]"
         table.add_row(
             k["id"][:12] + "...",
-            k.get("key_prefix", "—"),
-            k.get("environment", "—"),
-            k.get("label", "—"),
+            k.get("key_prefix", "-"),
+            k.get("environment", "-"),
+            k.get("label", "-"),
             active,
             format_time(k.get("last_used_at")),
         )
@@ -703,9 +715,9 @@ def api_keys_create(ctx, label, environment):
     panel_text.append(data.get("environment", environment) + "\n")
     panel_text.append("Label: ", style="bold")
     panel_text.append(label + "\n")
-    panel_text.append("\n⚠  Store this key securely! It will NOT be shown again.", style="bold red")
+    panel_text.append("\n[WARN] Store this key securely. It will NOT be shown again.", style="bold red")
 
-    console.print(Panel(panel_text, title="🔑 API Key Created", border_style="green"))
+    console.print(Panel(panel_text, title="API Key Created", border_style="green"))
 
 
 @api_keys.command("revoke")
@@ -723,10 +735,10 @@ def api_keys_revoke(ctx, key_id):
     if resp.status_code != 200:
         handle_error(resp)
 
-    console.print(f"[green]✓[/green] API key {key_id[:12]}... revoked")
+    console.print(f"[green][OK][/green] API key {key_id[:12]}... revoked")
 
 
-# ─── Price ───────────────────────────────────────────────────────────────────
+# Price
 
 
 @cli.command()
@@ -753,7 +765,7 @@ def price(ctx):
     console.print(table)
 
 
-# ─── Entry Point ─────────────────────────────────────────────────────────────
+# Entry Point
 
 
 if __name__ == "__main__":

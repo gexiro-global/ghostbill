@@ -1,6 +1,6 @@
 """Analytics API routes.
 
-Phase 7A: Revenue, invoice stats, subscription metrics.
+Revenue, invoice statistics, and subscription metrics.
 All endpoints require merchant auth.
 
 GET /v1/analytics/revenue?period=7d|30d|90d|1y

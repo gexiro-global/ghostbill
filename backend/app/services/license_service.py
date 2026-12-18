@@ -1,4 +1,4 @@
-"""License service — generate, hash, verify, CRUD for dashboard license keys.
+"""License service - generate, hash, verify, CRUD for dashboard license keys.
 
 Key format: gbl_<tier>_<hex32>
 Storage: SHA-256 hash (direct DB lookup, no iteration).
@@ -18,7 +18,7 @@ from app.db.models import Invoice, License
 
 logger = logging.getLogger(__name__)
 
-# ── Constants ─────────────────────────────────────────────────────────────────
+# Constants
 
 VALID_TIERS = {"community", "starter", "growth", "enterprise"}
 
@@ -78,11 +78,11 @@ async def check_tier_limit(db: AsyncSession, merchant_id, feature: str) -> TierC
             limit,
         )
 
-    # TODO: DEC-05 hard enforcement — change allowed to False when over_limit.
+    # Soft enforcement: over_limit logs a warning and returns allowed=True.
     return TierCheckResult(allowed=True, over_limit=over_limit, tier=tier, limit=limit, current=current)
 
 
-# ── Key Generation ──────────────────────────────────────────────────────────
+# Key Generation
 
 
 def generate_license_key(tier: str) -> str:
@@ -106,7 +106,7 @@ def extract_key_prefix(plain_key: str) -> str:
     return plain_key[:20]
 
 
-# ── CRUD ─────────────────────────────────────────────────────────────────────
+# CRUD
 
 
 async def create_license(
@@ -178,7 +178,7 @@ async def deactivate_license(db: AsyncSession, license_id: str) -> License | Non
 async def verify_license_key(db: AsyncSession, plain_key: str) -> dict:
     """Verify a license key. Returns verify response dict.
 
-    Public endpoint — no auth required. Dashboard calls this on startup.
+    Public endpoint - no auth required. Dashboard calls this on startup.
     """
     if not plain_key or not plain_key.startswith("gbl_"):
         return {"valid": False}

@@ -1,6 +1,6 @@
-"""Analytics service — aggregate queries with Redis cache.
+"""Analytics service - aggregate queries with Redis cache.
 
-Phase 7A: Revenue, invoice stats, subscription metrics.
+Revenue, invoice statistics, and subscription metrics.
 All queries scoped per merchant_id. Cache TTL: 300s (5 min).
 """
 
@@ -54,9 +54,7 @@ async def _set_cache(redis: Redis, key: str, data: dict):
     await redis.set(key, json.dumps(data), ex=CACHE_TTL)
 
 
-# ──────────────────────────────────────────────────────────────────────
 # Revenue
-# ──────────────────────────────────────────────────────────────────────
 
 
 async def get_revenue(
@@ -148,9 +146,7 @@ async def get_revenue(
     return result
 
 
-# ──────────────────────────────────────────────────────────────────────
 # Invoice stats
-# ──────────────────────────────────────────────────────────────────────
 
 
 async def get_invoice_stats(
@@ -197,9 +193,7 @@ async def get_invoice_stats(
     return result
 
 
-# ──────────────────────────────────────────────────────────────────────
 # Subscription metrics
-# ──────────────────────────────────────────────────────────────────────
 
 
 async def get_subscription_metrics(

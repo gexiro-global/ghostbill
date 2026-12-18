@@ -1,6 +1,6 @@
 # GhostBill Webhook Debugging Guide
 
-**Applies to:** v1.3-rc3.
+**Applies to:** v1.3-rc4.
 **Audience:** merchants and backend integrators implementing or debugging webhook receivers; operators diagnosing delivery problems.
 **Scope:** delivery lifecycle, signature verification, idempotency, retries, dead-letter queue, and event-specific handling.
 
@@ -41,18 +41,18 @@ Never paste production secrets, full bodies, or `X-GhostBill-Signature` values i
 
 GhostBill posts JSON to your `webhook_url` for every event your merchant has subscribed to. Source of truth: `backend/app/services/webhook_payloads.py` and `backend/app/services/webhook_service.py`.
 
-**Constants (v1.3-rc3):**
+**Constants (v1.3-rc4):**
 
 | Constant | Value | Source |
 |---|---|---|
 | `MAX_ATTEMPTS` | `7` | `webhook_payloads.py` |
 | `DELIVERY_TIMEOUT` | `10.0` seconds | `webhook_payloads.py` |
 | `RETRY_DELAYS` | `[60, 300, 1800, 7200, 43200, 86400]` seconds | `webhook_payloads.py` |
-| Success criteria | HTTP `2xx` (`200`–`299`) | `webhook_service.py` |
+| Success criteria | HTTP `2xx` (`200`-`299`) | `webhook_service.py` |
 | Content-Type | `application/json` | `webhook_service.py` |
 | User-Agent | `GhostBill-Webhook/1.0` | `webhook_service.py` |
 
-**Event registry (22 events in v1.3-rc3):**
+**Event registry (22 events in v1.3-rc4):**
 
 * `payment.detected`, `payment.confirmed`, `payment.orphaned`
 * `invoice.paid`, `invoice.expired`, `invoice.partially_paid`, `invoice.overpaid`, `invoice.late_paid`, `invoice.exception_payment`, `invoice.reverted`
@@ -98,7 +98,7 @@ signature      = hmac_sha256_hex(secret, signed_message).lower()
 
 Note the **two literal dots** separating timestamp, delivery_id, and the raw body. No whitespace.
 
-**Legacy v1 acceptance (operator note):** the server-side `verify_signature` helper also accepts a signature computed without the timestamp/delivery_id prefix. New merchants must implement v2. Do not rely on v1 — it is kept only for backward-compatible verification of older test fixtures.
+**Legacy v1 acceptance (operator note):** the server-side `verify_signature` helper also accepts a signature computed without the timestamp/delivery_id prefix. New merchants must implement v2. Do not rely on v1 - it is kept only for backward-compatible verification of older test fixtures.
 
 **No automatic freshness window:** the timestamp is bound into the signed message (so attackers cannot reuse a captured signature against a different timestamp), but the server does not enforce a maximum age on inbound timestamps when re-verifying. If you want replay protection on your side, reject deliveries whose `X-GhostBill-Timestamp` is older than your chosen window (e.g. 5 minutes).
 
@@ -108,7 +108,7 @@ Note the **two literal dots** separating timestamp, delivery_id, and the raw bod
 
 **Always verify against the raw request body bytes you received over the wire.** Never against a re-serialized JSON object.
 
-Why this matters: GhostBill serializes the payload with `json.dumps(..., separators=(",", ":"), sort_keys=True)` — compact, sorted keys, no whitespace. If your framework parses JSON first and you then re-encode it with default options, key order and whitespace change, and the HMAC will not match. The fix is never “match GhostBill's serializer”; it is “verify against the bytes you received”.
+Why this matters: GhostBill serializes the payload with `json.dumps(..., separators=(",", ":"), sort_keys=True)` - compact, sorted keys, no whitespace. If your framework parses JSON first and you then re-encode it with default options, key order and whitespace change, and the HMAC will not match. The fix is never "match GhostBill's serializer"; it is "verify against the bytes you received".
 
 Framework checklist:
 
@@ -247,15 +247,15 @@ printf '%s.%s.%s' "$TS" "$DID" "$BODY" \
   | awk '{print $NF}'
 ```
 
-Compare with the `X-GhostBill-Signature` value you stored. Use this only for offline debugging — never paste real secrets or bodies into shared logs.
+Compare with the `X-GhostBill-Signature` value you stored. Use this only for offline debugging - never paste real secrets or bodies into shared logs.
 
 ---
 
 ## 5. Receiver skeletons
 
-Deliberately minimal. Pick your stack, harden as your platform requires, deploy as you see fit. None of these examples bind to a specific host or port — use your normal deployment runner.
+Deliberately minimal. Pick your stack, harden as your platform requires, deploy as you see fit. None of these examples bind to a specific host or port - use your normal deployment runner.
 
-### 5.1. Python — FastAPI
+### 5.1. Python - FastAPI
 
 ```python
 from fastapi import FastAPI, Request, HTTPException, status
@@ -285,7 +285,7 @@ async def ghostbill_webhook(request: Request):
     return JSONResponse({"status": "accepted"}, status_code=202)
 ```
 
-### 5.2. Node.js — Express
+### 5.2. Node.js - Express
 
 ```javascript
 const express = require("express");
@@ -347,7 +347,7 @@ http_response_code(202);
 echo json_encode(["status" => "accepted"]);
 ```
 
-**Never log:** the secret, the raw body, the signature header value, or any wallet/customer fields. Log only the event type, delivery ID, and sanitized status (see § 13).
+**Never log:** the secret, the raw body, the signature header value, or any wallet/customer fields. Log only the event type, delivery ID, and sanitized status (see Section 13).
 
 ---
 
@@ -359,15 +359,15 @@ Webhooks may arrive more than once. Causes include retries after timeouts, opera
 
 1. On receipt, verify the signature.
 2. Look up `X-GhostBill-Delivery-Id` in your `processed_webhooks` table.
-3. If present — return `200` immediately, do nothing else.
-4. If absent — begin a transaction:
+3. If present - return `200` immediately, do nothing else.
+4. If absent - begin a transaction:
    * Insert `(delivery_id, received_at)` into `processed_webhooks` with a unique constraint.
    * Apply the business effect (mark order paid, etc).
    * Commit.
 5. On commit success, return `202`.
-6. On commit failure, do not return `2xx` — let GhostBill retry.
+6. On commit failure, do not return `2xx` - let GhostBill retry.
 
-The unique constraint on `delivery_id` is what guarantees safety even under concurrent retries. If two workers race, exactly one wins the insert; the other sees a unique-violation and treats it as “already processed”.
+The unique constraint on `delivery_id` is what guarantees safety even under concurrent retries. If two workers race, exactly one wins the insert; the other sees a unique-violation and treats it as "already processed".
 
 Do **not** key idempotency on the invoice ID alone. Multiple events can fire against the same invoice (`payment.detected`, `payment.confirmed`, `invoice.paid`). Each is a distinct delivery.
 
@@ -377,7 +377,7 @@ Do **not** key idempotency on the invoice ID alone. Multiple events can fire aga
 
 **What GhostBill considers a failure:**
 
-* Any HTTP response outside `200`–`299`.
+* Any HTTP response outside `200`-`299`.
 * Connection error.
 * TLS error.
 * Timeout after `10` seconds.
@@ -432,7 +432,7 @@ A growing DLQ usually means your endpoint is rejecting valid deliveries. Fix the
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
 | Always fails | Wrong secret | Compare your stored secret with `GET /v1/merchants/me` `webhook_secret` after a fresh `POST /v1/merchants/me/webhook-secret` | Update secret in your secrets manager |
-| Always fails | Verifying re-serialized JSON instead of raw body | Print bytes you hash; should equal bytes received | Switch to raw body (see § 3) |
+| Always fails | Verifying re-serialized JSON instead of raw body | Print bytes you hash; should equal bytes received | Switch to raw body (see Section 3) |
 | Fails on Unicode-heavy payloads | Framework re-encodes body | Compare `len(raw_body)` with `Content-Length` header | Read body directly, not via JSON parser |
 | Fails after upgrade | Wrong signature version assumed | Inspect `X-GhostBill-Signature-Version` header | Implement v2 (timestamp + delivery_id prefix) |
 | Intermittent failures | Mixing test and live secrets | Compare environment of the API key vs. the secret in use | Use the secret matching the deployment |
@@ -449,7 +449,7 @@ A growing DLQ usually means your endpoint is rejecting valid deliveries. Fix the
 | No deliveries at all | `webhook_url` not set | `GET /v1/merchants/me` |
 | Delivery log shows attempts, none reach you | DNS, TLS, or firewall | Resolve and `curl` your endpoint from the GhostBill host network |
 | `404`/`405` recorded on deliveries | Wrong endpoint path/method | Confirm route accepts `POST` |
-| `3xx` redirects | Endpoint returns a redirect | GhostBill does not follow redirects — return `2xx` directly |
+| `3xx` redirects | Endpoint returns a redirect | GhostBill does not follow redirects - return `2xx` directly |
 | Endpoint reachable from browser but not from GhostBill | WAF/proxy/IP allowlist | Allowlist the GhostBill host or relax WAF on `/webhooks/ghostbill` |
 | Deliveries always show `5xx` | Your handler crashes after returning headers | Verify before any DB/IO work; return early on signature failure |
 | You receive nothing but `GET /v1/webhooks` is empty | Event class not subscribed (if filtering is configured) or event never fired | Confirm the underlying invoice/subscription transitioned states |
@@ -467,7 +467,7 @@ Duplicates are normal during retries and after operator restarts. Causes:
 * Operator replayed from DLQ for a delivery you had already processed by another path.
 * You restarted between persisting the side effect and persisting the idempotency key.
 
-**Recovery:** implement idempotency per § 6. Keying on `X-GhostBill-Delivery-Id` is exactly correct — every retry attempt sends the **same** delivery ID, so deduplication is safe.
+**Recovery:** implement idempotency per Section 6. Keying on `X-GhostBill-Delivery-Id` is exactly correct - every retry attempt sends the **same** delivery ID, so deduplication is safe.
 
 **Do not** key on event type plus invoice ID: an invoice can legitimately receive `payment.detected` and later `payment.confirmed` for the same payment.
 
@@ -475,35 +475,35 @@ Duplicates are normal during retries and after operator restarts. Causes:
 
 ## 11. Event-specific debugging
 
-This section assumes you have read § 6 (idempotency). The most common merchant integration bugs are concentrated in a small set of events.
+This section assumes you have read Section 6 (idempotency). The most common merchant integration bugs are concentrated in a small set of events.
 
 ### Payment events
 
-* **`payment.detected`** — transaction observed, not yet confirmed. **Do not fulfill on this event.** Use it to update UI ("payment received, awaiting confirmations").
-* **`payment.confirmed`** — transaction reached confirmation threshold (default `10`). Safe to fulfill. Check the invoice status separately if you need the rolled-up `paid` decision.
-* **`payment.orphaned`** — the transaction left the chain (reorg or replaced). If you had provisionally fulfilled, reverse it; the invoice status will be recalculated server-side.
+* **`payment.detected`** - transaction observed, not yet confirmed. **Do not fulfill on this event.** Use it to update UI ("payment received, awaiting confirmations").
+* **`payment.confirmed`** - transaction reached confirmation threshold (default `10`). Safe to fulfill. Check the invoice status separately if you need the rolled-up `paid` decision.
+* **`payment.orphaned`** - the transaction left the chain (reorg or replaced). If you had provisionally fulfilled, reverse it; the invoice status will be recalculated server-side.
 
 ### Invoice events
 
-* **`invoice.paid`** — invoice fully paid and at least one payment confirmed. Most merchants drive fulfillment off this rather than `payment.confirmed`.
-* **`invoice.partially_paid`** — some XMR received, less than the required amount. Do not fulfill; surface a status to the customer.
-* **`invoice.overpaid`** — customer sent more than required. Settled. Refund policy is your decision.
-* **`invoice.late_paid`** — fully paid after `expires_at`. Settled. Acceptance is your decision.
-* **`invoice.expired`** — not fully paid before `expires_at`. If you provisionally fulfilled, reverse.
-* **`invoice.exception_payment`** — a payment landed on a cancelled invoice. Handle defensively (refund flow).
-* **`invoice.reverted`** — a previously paid invoice's status was reversed (e.g. reorg). Reverse any fulfillment.
+* **`invoice.paid`** - invoice fully paid and at least one payment confirmed. Most merchants drive fulfillment off this rather than `payment.confirmed`.
+* **`invoice.partially_paid`** - some XMR received, less than the required amount. Do not fulfill; surface a status to the customer.
+* **`invoice.overpaid`** - customer sent more than required. Settled. Refund policy is your decision.
+* **`invoice.late_paid`** - fully paid after `expires_at`. Settled. Acceptance is your decision.
+* **`invoice.expired`** - not fully paid before `expires_at`. If you provisionally fulfilled, reverse.
+* **`invoice.exception_payment`** - a payment landed on a cancelled invoice. Handle defensively (refund flow).
+* **`invoice.reverted`** - a previously paid invoice's status was reversed (e.g. reorg). Reverse any fulfillment.
 
 ### Subscription events
 
-* **`subscription.created`** / **`subscription.renewed`** — lifecycle markers. Use the linked invoice ID to drive billing.
-* **`subscription.payment_confirmed`** — the renewal invoice was settled. Trigger granting/extending access.
-* **`subscription.past_due`** — unpaid past `grace_days_soft`. Notify the customer; do **not** cancel access yet.
-* **`subscription.expired`** — unpaid past `grace_days_hard`. Terminal for this period; revoke access.
-* **`subscription.paused`** / **`subscription.resumed`** — manual lifecycle actions.
-* **`subscription.cancelled`** — terminal cancellation.
-* **`subscription.updated`** — pending change applied (e.g. amount).
-* **`subscription.trial_started`** / **`subscription.trial_ended`** — trial markers.
-* **`subscription.prepaid`** — customer paid forward multiple periods.
+* **`subscription.created`** / **`subscription.renewed`** - lifecycle markers. Use the linked invoice ID to drive billing.
+* **`subscription.payment_confirmed`** - the renewal invoice was settled. Trigger granting/extending access.
+* **`subscription.past_due`** - unpaid past `grace_days_soft`. Notify the customer; do **not** cancel access yet.
+* **`subscription.expired`** - unpaid past `grace_days_hard`. Terminal for this period; revoke access.
+* **`subscription.paused`** / **`subscription.resumed`** - manual lifecycle actions.
+* **`subscription.cancelled`** - terminal cancellation.
+* **`subscription.updated`** - pending change applied (e.g. amount).
+* **`subscription.trial_started`** / **`subscription.trial_ended`** - trial markers.
+* **`subscription.prepaid`** - customer paid forward multiple periods.
 
 **Avoid:** treating `subscription.past_due` as a cancellation. It is a warning state and recoverable. Cancellation is `subscription.cancelled` or `subscription.expired`.
 

@@ -1,7 +1,7 @@
-"""Webhook dispatch service — queue, delivery, retry, DLQ.
+"""Webhook dispatch service - queue, delivery, retry, DLQ.
 
 Payload builders, HMAC signing, constants in webhook_payloads.py.
-Phase 6B: Dead Letter Queue — failed deliveries moved to DLQ after max retries.
+Dead Letter Queue moves failed deliveries to DLQ after max retries.
 """
 
 import asyncio
@@ -55,7 +55,7 @@ class WebhookRetryInvalidStateError(Exception):
 
 
 class WebhookService:
-    """Webhook dispatch — stateless, operates on provided DB session."""
+    """Webhook dispatch - stateless, operates on provided DB session."""
 
     async def queue_webhook(
         self,
@@ -202,14 +202,14 @@ class WebhookService:
         return deliveries
 
     async def process_delivery_result(self, db: AsyncSession, delivery: WebhookDelivery, success: bool) -> None:
-        """Process delivery result. On max retries → DLQ instead of just failed."""
+        """Process delivery result. On max retries -> DLQ instead of just failed."""
         delivery.attempts += 1
         delivery.last_attempt_at = datetime.now(timezone.utc)
         if success:
             delivery.status = WebhookStatus.delivered
             delivery.next_retry_at = None
         elif delivery.attempts >= delivery.max_attempts:
-            # Phase 6B: DLQ instead of just 'failed'
+            # Move exhausted delivery to DLQ
             await self._move_to_dlq(db, delivery)
         else:
             delivery.next_retry_at = calculate_next_retry(delivery.attempts)

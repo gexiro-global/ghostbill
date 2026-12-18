@@ -40,45 +40,46 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
     """
     cutoff = datetime.now(timezone.utc) - timedelta(hours=INVOICE_RETENTION_HOURS)
 
-    target_sql = """
-        SELECT i.id FROM invoices i
-        LEFT JOIN payments p ON p.invoice_id = i.id
-        LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
-        LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
-        LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
-        WHERE i.status IN ('expired', 'cancelled')
-        AND i.updated_at < :cutoff
-        AND p.id IS NULL
-        AND sp.id IS NULL
-        AND sre.id IS NULL
-        AND s.id IS NULL
-        LIMIT :batch_size
-    """
-
     addresses = await db.execute(
-        text(
-            """
+        text("""
             DELETE FROM invoice_addresses
             WHERE invoice_id IN (
-        """
-            + target_sql
-            + """
+                SELECT i.id FROM invoices i
+                LEFT JOIN payments p ON p.invoice_id = i.id
+                LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
+                LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
+                LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
+                WHERE i.status IN ('expired', 'cancelled')
+                AND i.updated_at < :cutoff
+                AND p.id IS NULL
+                AND sp.id IS NULL
+                AND sre.id IS NULL
+                AND s.id IS NULL
+                ORDER BY i.id
+                LIMIT :batch_size
             )
-        """
-        ),
+        """),
         {"cutoff": cutoff, "batch_size": BATCH_SIZE},
     )
     invoices = await db.execute(
-        text(
-            """
+        text("""
             DELETE FROM invoices
             WHERE id IN (
-        """
-            + target_sql
-            + """
+                SELECT i.id FROM invoices i
+                LEFT JOIN payments p ON p.invoice_id = i.id
+                LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
+                LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
+                LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
+                WHERE i.status IN ('expired', 'cancelled')
+                AND i.updated_at < :cutoff
+                AND p.id IS NULL
+                AND sp.id IS NULL
+                AND sre.id IS NULL
+                AND s.id IS NULL
+                ORDER BY i.id
+                LIMIT :batch_size
             )
-        """
-        ),
+        """),
         {"cutoff": cutoff, "batch_size": BATCH_SIZE},
     )
     return (addresses.rowcount or 0) + (invoices.rowcount or 0)
@@ -94,6 +95,7 @@ async def _cleanup_webhook_logs(db: AsyncSession) -> int:
             WHERE delivery_id IN (
                 SELECT id FROM webhook_deliveries
                 WHERE created_at < :cutoff
+                ORDER BY created_at, id
                 LIMIT :batch_size
             )
         """),
@@ -105,6 +107,7 @@ async def _cleanup_webhook_logs(db: AsyncSession) -> int:
             WHERE id IN (
                 SELECT id FROM webhook_deliveries
                 WHERE created_at < :cutoff
+                ORDER BY created_at, id
                 LIMIT :batch_size
             )
         """),

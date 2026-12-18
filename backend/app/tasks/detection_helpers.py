@@ -1,7 +1,4 @@
-"""Detection engine helpers — Redis height tracking, model loaders, constants.
-
-Extracted from detection_engine.py in Phase 6C for maintainability.
-"""
+"""Detection engine helpers - Redis height tracking, model loaders, constants."""
 
 import logging
 from typing import Any
@@ -16,12 +13,12 @@ from app.db.models import Invoice, Merchant
 
 logger = logging.getLogger(__name__)
 
-# ── Constants ────────────────────────────────────────────────────────────────
+# Constants
 
 SCAN_INTERVAL: int = 30  # seconds between regular scans
 DEEP_SCAN_INTERVAL: int = 3600  # seconds between deep scans (1 hour)
 DEEP_SCAN_BLOCKS: int = 100  # how far back deep scan goes
-REORG_BUFFER: int = 10  # Phase 6C: scan N blocks back for safety
+REORG_BUFFER: int = 10  # Scan N blocks back for reorg safety
 
 REDIS_HEIGHT_KEY: str = "ghostbill:last_scanned_height"
 REDIS_LAST_SWEEP_KEY: str = "ghostbill:detection:last_sweep_at"
@@ -29,7 +26,7 @@ REDIS_BLOCKS_BEHIND_KEY: str = "ghostbill:detection:blocks_behind"
 LEASE_KEY_PREFIX: str = "ghostbill:lease:"
 
 
-# ── Redis Helpers ────────────────────────────────────────────────────────────
+# Redis Helpers
 
 
 async def _get_redis() -> aioredis.Redis:
@@ -60,7 +57,7 @@ async def save_last_scanned_height(height: int) -> None:
 
 
 async def save_health_metrics(current_height: int, last_scanned: int) -> None:
-    """Save detection health metrics to Redis (Phase 6C)."""
+    """Save detection health metrics to Redis."""
     from datetime import datetime, timezone
 
     try:
@@ -115,7 +112,7 @@ async def get_health_metrics() -> dict:
         return {"last_scanned_height": None, "last_sweep_at": None, "blocks_behind": None}
 
 
-# ── Model Loaders ────────────────────────────────────────────────────────────
+# Model Loaders
 
 
 async def load_merchant(db: AsyncSession, merchant_id) -> Merchant | None:

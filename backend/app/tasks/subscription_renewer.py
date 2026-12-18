@@ -1,13 +1,13 @@
 """Subscription renewal background task.
 
 Runs every 3600s (1 hour):
-    Phase 1 — Renewal sweep: find due subscriptions, create invoices
-    Phase 2 — Grace period check: soft/hard/recovery
-    Phase 3 — Log summary
+    1. Renewal sweep: find due subscriptions, create invoices
+    2. Grace period check: soft/hard/recovery
+    3. Log summary
 
-Phase 6C: event logging for every renewal attempt.
-Phase 8A: trial period expiration sweep.
-Phase 8B: prepay invoice guard (skip if pending, clear if expired).
+Logs renewal events for every attempt.
+Expires finished trial periods.
+Respects pending prepay invoices.
 """
 
 import asyncio
@@ -42,7 +42,7 @@ LEASE_TTL_SECONDS: int = SWEEP_INTERVAL * 2
 
 
 async def subscription_renewer_loop() -> None:
-    """Main loop — runs forever, sweeps every SWEEP_INTERVAL seconds."""
+    """Main loop - runs forever, sweeps every SWEEP_INTERVAL seconds."""
     logger.info("Subscription renewer started (interval=%ds)", SWEEP_INTERVAL)
     while True:
         try:
@@ -57,7 +57,7 @@ async def subscription_renewer_loop() -> None:
 
 
 async def _check_prepay_guard(db: AsyncSession, sub: Subscription) -> bool:
-    """Phase 8B: Check prepay invoice status.
+    """Check prepay invoice status.
 
     Returns True if renewal should be SKIPPED (prepay active).
     Returns False if prepay cleared and renewal can proceed.
@@ -69,7 +69,7 @@ async def _check_prepay_guard(db: AsyncSession, sub: Subscription) -> bool:
     invoice = (await db.execute(inv_stmt)).scalar_one_or_none()
 
     if invoice is None:
-        # Orphaned reference — clear and proceed
+        # Orphaned reference - clear and proceed
         sub.prepay_invoice_id = None
         sub.prepaid_until = None
         await db.flush()
@@ -77,7 +77,7 @@ async def _check_prepay_guard(db: AsyncSession, sub: Subscription) -> bool:
         return False
 
     if invoice.status == InvoiceStatus.pending:
-        # Prepay invoice still pending — skip renewal
+        # Prepay invoice still pending - skip renewal
         return True
 
     if invoice.status in (
@@ -85,10 +85,10 @@ async def _check_prepay_guard(db: AsyncSession, sub: Subscription) -> bool:
         InvoiceStatus.overpaid,
         InvoiceStatus.late_paid,
     ):
-        # Prepay already paid — next_due_at should be advanced. Skip.
+        # Prepay already paid - next_due_at should be advanced. Skip.
         return True
 
-    # Invoice expired or cancelled — clear prepay and allow renewal
+    # Invoice expired or cancelled - clear prepay and allow renewal
     from app.services.subscription_prepay import clear_expired_prepay
 
     await clear_expired_prepay(db, sub)
@@ -105,14 +105,14 @@ async def run_sweep() -> dict:
     """Execute one full renewal sweep + grace check.
 
     Returns summary dict.
-    Phase 6C: logs events for wallet failures and DB errors.
+    Logs renewal events for wallet failures and DB errors.
     """
     renewed = 0
     skipped = 0
     failed = 0
     prepay_skipped = 0
 
-    # Phase 8A: Trial expiration sweep
+    # Trial expiration sweep
     trial_activated = 0
     async with async_session() as db:
         trial_stmt = (
@@ -168,7 +168,7 @@ async def run_sweep() -> dict:
                 break
 
             for sub in subs:
-                # Phase 8B: check prepay guard
+                # Skip renewal while a prepay invoice is active
                 if await _check_prepay_guard(db, sub):
                     prepay_skipped += 1
                     continue

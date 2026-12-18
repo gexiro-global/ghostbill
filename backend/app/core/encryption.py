@@ -146,7 +146,7 @@ class ViewKeyEncryption:
 
         Only for explicit migration use. Normal code paths must use decrypt().
         """
-        logger.warning("Legacy no-AAD decrypt used — migrate data with re_encrypt()")
+        logger.warning("Legacy no-AAD decrypt used - migrate data with re_encrypt()")
         return self.decrypt(encrypted_b64)
 
     def re_encrypt(self, encrypted_b64: str, merchant_id: str | None = None, aad: bytes | str | None = None) -> str:
@@ -164,7 +164,7 @@ class ViewKeyEncryption:
         return self.encrypt(plaintext, merchant_id=merchant_id, aad=aad)
 
 
-# Singleton instance — initialized on first import
+# Singleton instance - initialized on first import
 _encryption_instance: ViewKeyEncryption | None = None
 
 

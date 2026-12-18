@@ -29,7 +29,7 @@ When you register a merchant, GhostBill generates a `webhook_secret` and deliver
 
 **Setup requirements:**
 1. Set a `webhook_url` during registration or via `PATCH /v1/merchants/me`
-2. Store your `webhook_secret` securely — it's shown once at registration
+2. Store your `webhook_secret` securely - it's shown once at registration
 3. Your endpoint must return HTTP `2xx` within **10 seconds** to acknowledge delivery
 4. If you lose your secret, regenerate it via `POST /v1/merchants/me/webhook-secret`
 
@@ -37,25 +37,27 @@ When you register a merchant, GhostBill generates a `webhook_secret` and deliver
 
 ## Webhook Events
 
-GhostBill dispatches **20 event types** across three categories:
+GhostBill dispatches **22 event types** across three categories:
 
 ### Payment Events
 
 | Event | Trigger | Description |
 |-------|---------|-------------|
-| `payment.detected` | Transaction seen in mempool | A new payment was found on the invoice's subaddress. The transaction is unconfirmed — do not fulfill the order yet. |
-| `payment.confirmed` | Transaction reached ≥ 10 confirmations | The payment is confirmed on the blockchain. Safe to fulfill the order. |
+| `payment.detected` | Transaction seen in mempool | A new payment was found on the invoice's subaddress. The transaction is unconfirmed - do not fulfill the order yet. |
+| `payment.confirmed` | Transaction reached >= 10 confirmations | The payment is confirmed on the blockchain. Safe to fulfill the order. |
 | `payment.orphaned` | Transaction disappeared from chain | The transaction was dropped (double-spend attempt or blockchain reorg). The invoice status is recalculated. |
 
 ### Invoice Events
 
 | Event | Trigger | Description |
 |-------|---------|-------------|
-| `invoice.paid` | Total confirmed ≥ required amount | The invoice is fully paid. This is the primary event to trigger order fulfillment. |
+| `invoice.paid` | Total confirmed >= required amount | The invoice is fully paid. This is the primary event to trigger order fulfillment. |
 | `invoice.expired` | Expiry time reached, no confirmed payment | The invoice expired without receiving sufficient payment. |
 | `invoice.partially_paid` | Confirmed amount < required amount | A payment was confirmed but the total is less than the invoice amount. Customer may need to send the remaining balance. |
 | `invoice.overpaid` | Confirmed amount > required amount | The customer sent more than required. You should arrange a refund for the excess. |
 | `invoice.late_paid` | Payment confirmed after invoice expired | A payment arrived and was confirmed after the invoice already expired. |
+| `invoice.exception_payment` | Payment confirmed for a cancelled invoice | Payment arrived for an already-cancelled invoice; payload includes `payment` and `exception: "cancelled_invoice_payment"`. |
+| `invoice.reverted` | Reorg lowered invoice below paid threshold | Previously settled invoice had a transaction orphaned; payload includes `reverted: true`. |
 
 ### Subscription Events
 
@@ -70,34 +72,34 @@ GhostBill dispatches **20 event types** across three categories:
 | `subscription.paused` | Merchant paused the subscription | The subscription was paused. No renewals will be generated until resumed. |
 | `subscription.resumed` | Merchant resumed the subscription | The subscription was resumed from paused state. Next renewal is scheduled. |
 | `subscription.expired` | Hard grace period exceeded | The subscription expired because the renewal invoice was not paid within the hard grace period. |
-| `subscription.trial_started` | Trial period began | A subscription with trial_days was created. The trial period is active — no invoices are generated until it ends. |
+| `subscription.trial_started` | Trial period began | A subscription with trial_days was created. The trial period is active - no invoices are generated until it ends. |
 | `subscription.trial_ended` | Trial period ended | The trial period has ended. The subscription transitions to `active` and the first billing invoice is created. |
 | `subscription.prepaid` | Pre-payment invoice created | A pre-payment invoice was generated for multiple billing periods with an optional discount. |
 
 **Event flow for a typical successful payment:**
 
 ```
-payment.detected  →  payment.confirmed  →  invoice.paid
+payment.detected  ->  payment.confirmed  ->  invoice.paid
 ```
 
 **Event flow for subscription lifecycle:**
 
 ```
-subscription.created  →  subscription.renewed  →  subscription.payment_confirmed
-                                                →  subscription.past_due  →  subscription.expired
+subscription.created  ->  subscription.renewed  ->  subscription.payment_confirmed
+                                                ->  subscription.past_due  ->  subscription.expired
 ```
 
 **Event flow for trial subscription:**
 
 ```
-subscription.created  →  subscription.trial_started
-→  subscription.trial_ended  →  subscription.renewed  →  subscription.payment_confirmed
+subscription.created  ->  subscription.trial_started
+->  subscription.trial_ended  ->  subscription.renewed  ->  subscription.payment_confirmed
 ```
 
 **Event flow for pre-payment:**
 
 ```
-subscription.prepaid  →  payment.detected  →  payment.confirmed  →  invoice.paid
+subscription.prepaid  ->  payment.detected  ->  payment.confirmed  ->  invoice.paid
 ```
 
 ---
@@ -111,90 +113,105 @@ Each webhook delivery is an HTTP POST to your `webhook_url` with the following s
 | Header | Description | Example |
 |--------|-------------|--------|
 | `Content-Type` | Always `application/json` | `application/json` |
-| `X-GhostBill-Signature` | HMAC-SHA256 hex digest of the request body | `a1b2c3d4e5f6...` |
-| `X-GhostBill-Event` | Event type | `payment.confirmed` |
-| `X-GhostBill-Event-ID` | Unique delivery ID (UUID) | `evt_a1b2c3d4-...` |
-| `X-GhostBill-Timestamp` | Unix timestamp of delivery | `1707739500` |
+| `X-GhostBill-Signature` | HMAC-SHA256 hex digest (`v2` over `{timestamp}.{delivery_id}.{raw_body}`) | `a1b2c3d4e5f6...` |
+| `X-GhostBill-Signature-Version` | Signature scheme version | `v2` |
+| `X-GhostBill-Event-Type` | Event type | `payment.confirmed` |
+| `X-GhostBill-Delivery-Id` | Unique delivery UUID | `a1b2c3d4-5678-90ab-cdef-1234567890ab` |
+| `X-GhostBill-Event-ID` | Alias for `X-GhostBill-Delivery-Id` (UUID) | `a1b2c3d4-5678-90ab-cdef-1234567890ab` |
+| `X-GhostBill-Timestamp` | UTC ISO-8601 timestamp of delivery attempt | `2026-12-18T04:35:00+00:00` |
 
-### Payment/Invoice Payload
+### Payment Payload (`payment.*`)
 
 ```json
 {
   "event": "payment.confirmed",
-  "event_id": "evt_a1b2c3d4-5678-90ab-cdef-1234567890ab",
-  "invoice_id": "inv-uuid-here",
-  "payment_id": "pay-uuid-here",
-  "amount_atomic": 500000000000,
-  "amount_xmr": "0.500000000000",
-  "total_received_atomic": 500000000000,
-  "confirmations": 10,
-  "tx_hash": "7d8e9f0a1b2c...",
-  "invoice_status": "paid",
-  "timestamp": "2026-02-13T04:35:00Z"
+  "timestamp": "2026-12-18T04:35:00+00:00",
+  "payment": {
+    "id": "pay-uuid-here",
+    "invoice_id": "inv-uuid-here",
+    "tx_hash": "7d8e9f0a1b2c...",
+    "amount_atomic": 500000000000,
+    "amount_xmr": "0.500000000000",
+    "status": "confirmed",
+    "confirmations": 10,
+    "block_height": 3650000,
+    "detected_at": "2026-12-18T04:15:00+00:00",
+    "confirmed_at": "2026-12-18T04:35:00+00:00"
+  },
+  "invoice": {
+    "id": "inv-uuid-here",
+    "status": "paid",
+    "amount_atomic": 500000000000,
+    "amount_xmr": "0.500000000000",
+    "description": "Order #12345"
+  }
 }
 ```
 
-### Payment/Invoice Payload Fields
+### Invoice Payload (`invoice.*`)
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `event` | string | Event type (one of the 20 events) |
-| `event_id` | string | Unique identifier for this delivery |
-| `invoice_id` | string (UUID) | Invoice this event relates to |
-| `payment_id` | string (UUID) or null | Payment that triggered this event (null for invoice-only events) |
-| `amount_atomic` | integer | Payment amount in piconero (0 for invoice-only events) |
-| `amount_xmr` | string | Payment amount as human-readable XMR string |
-| `total_received_atomic` | integer | Total confirmed amount received for this invoice |
-| `confirmations` | integer | Current confirmation count for the payment |
-| `tx_hash` | string or null | Monero transaction hash |
-| `invoice_status` | string | Current invoice status after this event |
-| `timestamp` | string (ISO 8601) | When the event occurred |
+```json
+{
+  "event": "invoice.paid",
+  "timestamp": "2026-12-18T04:35:00+00:00",
+  "invoice": {
+    "id": "inv-uuid-here",
+    "status": "paid",
+    "amount_atomic": 500000000000,
+    "amount_xmr": "0.500000000000",
+    "fiat_amount": "72.50",
+    "fiat_currency": "USD",
+    "description": "Order #12345",
+    "expires_at": "2026-12-18T05:15:00+00:00",
+    "paid_at": "2026-12-18T04:35:00+00:00"
+  }
+}
+```
 
-### Subscription Payload
+Notes:
+- `invoice.exception_payment` adds nested `"payment": {...}` and `"exception": "cancelled_invoice_payment"`.
+- `invoice.reverted` adds `"reverted": true`.
+- Use `X-GhostBill-Delivery-Id` (or `X-GhostBill-Event-ID`) header for idempotent deduplication.
+
+### Subscription Payload (`subscription.*`)
 
 ```json
 {
   "event": "subscription.renewed",
-  "event_id": "evt_b2c3d4e5-6789-01ab-cdef-234567890abc",
-  "subscription_id": "sub-uuid-here",
-  "customer_id": "cust-uuid-here",
+  "timestamp": "2026-12-18T00:00:00+00:00",
+  "subscription": {
+    "id": "sub-uuid-here",
+    "merchant_id": "merch-uuid-here",
+    "customer_id": "cust-uuid-here",
+    "status": "active",
+    "amount_atomic": 100000000000,
+    "amount_xmr": "0.100000000000",
+    "interval_days": 30,
+    "next_due_at": "2027-01-17T00:00:00+00:00",
+    "prepaid_until": null,
+    "created_at": "2026-11-18T00:00:00+00:00"
+  },
   "invoice_id": "inv-uuid-here",
-  "amount_atomic": 100000000000,
-  "amount_xmr": "0.100000000000",
-  "interval_days": 30,
-  "status": "active",
-  "next_due_at": "2026-04-13T00:00:00Z",
-  "timestamp": "2026-03-13T00:00:00Z"
+  "period_start": "2026-12-18T00:00:00+00:00",
+  "period_end": "2027-01-17T00:00:00+00:00"
 }
 ```
 
-### Subscription Payload Fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `event` | string | Event type (subscription.* event) |
-| `event_id` | string | Unique identifier for this delivery |
-| `subscription_id` | string (UUID) | Subscription this event relates to |
-| `customer_id` | string (UUID) | Customer who owns this subscription |
-| `invoice_id` | string (UUID) or null | Related invoice (for renewed, prepaid events) |
-| `amount_atomic` | integer | Subscription amount in piconero |
-| `amount_xmr` | string | Subscription amount as human-readable XMR string |
-| `interval_days` | integer | Billing interval in days |
-| `status` | string | Current subscription status after this event |
-| `next_due_at` | string (ISO 8601) or null | Next renewal date |
-| `trial_days` | integer or null | Trial period length (for trial events) |
-| `trial_end_at` | string (ISO 8601) or null | Trial end date (for trial events) |
-| `timestamp` | string (ISO 8601) | When the event occurred |
+Note: `subscription.updated` additionally includes `"subscription.current"` and `"pending_changes"` when scheduled changes exist.
 
 ---
 
 ## Signature Verification
 
-Every webhook delivery is signed using **HMAC-SHA256** with your `webhook_secret`. The signature is computed over the **raw request body** (the JSON payload as a byte string).
+Every webhook delivery is signed using **HMAC-SHA256** (`v2`) with your `webhook_secret`. When `X-GhostBill-Signature-Version` is `v2` (default), the HMAC input is:
 
-**Signature header:** `X-GhostBill-Signature`
+```
+{X-GhostBill-Timestamp}.{X-GhostBill-Delivery-Id}.{raw_request_body}
+```
 
-> ⚠️ **Always verify the signature before processing any webhook.** This prevents replay attacks and ensures the payload wasn't tampered with.
+For legacy `v1` payloads (no timestamp/delivery prefix), HMAC is computed over raw `payload_bytes` alone.
+
+> **Warning:** **Always verify the signature before processing any webhook.** This prevents replay attacks and ensures the payload was not tampered with.
 
 ### Python
 
@@ -207,37 +224,32 @@ WEBHOOK_SECRET = "whsec_your_secret_here"
 
 @app.route("/webhooks/ghostbill", methods=["POST"])
 def handle_webhook():
-    # Get raw body bytes — do NOT parse JSON first
-    payload = request.get_data()
-    received_signature = request.headers.get("X-GhostBill-Signature", "")
+    payload = request.get_data()  # exact raw bytes
+    sig = request.headers.get("X-GhostBill-Signature", "").lower()
+    ts = request.headers.get("X-GhostBill-Timestamp", "")
+    delivery_id = request.headers.get("X-GhostBill-Delivery-Id", "")
 
-    # Compute expected signature
-    expected = hmac.new(
-        WEBHOOK_SECRET.encode("utf-8"),
-        payload,
-        hashlib.sha256
-    ).hexdigest()
+    signed_msg = f"{ts}.{delivery_id}.".encode("utf-8") + payload
+    expected = hmac.new(WEBHOOK_SECRET.encode("utf-8"), signed_msg, hashlib.sha256).hexdigest()
 
-    # Constant-time comparison (prevents timing attacks)
-    if not hmac.compare_digest(expected, received_signature):
+    if not hmac.compare_digest(expected, sig):
         return "Invalid signature", 401
 
-    # Signature valid — process the event
     event = request.get_json()
     event_type = event["event"]
 
     if event_type == "invoice.paid":
-        fulfill_order(event["invoice_id"])
+        fulfill_order(event["invoice"]["id"])
     elif event_type == "payment.detected":
-        show_pending_status(event["invoice_id"])
+        show_pending_status(event["invoice"]["id"])
     elif event_type == "payment.orphaned":
-        revert_pending_status(event["invoice_id"])
+        revert_pending_status(event["invoice"]["id"])
     elif event_type == "subscription.renewed":
-        log_renewal(event["subscription_id"], event["invoice_id"])
+        log_renewal(event["subscription"]["id"], event.get("invoice_id"))
     elif event_type == "subscription.expired":
-        deactivate_service(event["subscription_id"])
+        deactivate_service(event["subscription"]["id"])
     elif event_type == "subscription.trial_ended":
-        start_billing(event["subscription_id"])
+        start_billing(event["subscription"]["id"])
 
     return "OK", 200
 ```
@@ -254,42 +266,38 @@ const WEBHOOK_SECRET = "whsec_your_secret_here";
 // IMPORTANT: use raw body, not parsed JSON
 app.post("/webhooks/ghostbill", express.raw({ type: "application/json" }), (req, res) => {
     const payload = req.body; // Buffer (raw bytes)
-    const receivedSignature = req.headers["x-ghostbill-signature"] || "";
+    const sig = String(req.headers["x-ghostbill-signature"] || "").toLowerCase();
+    const ts = req.headers["x-ghostbill-timestamp"] || "";
+    const deliveryId = req.headers["x-ghostbill-delivery-id"] || "";
 
-    // Compute expected signature
+    const prefix = Buffer.from(`${ts}.${deliveryId}.`, "utf-8");
     const expected = crypto
         .createHmac("sha256", WEBHOOK_SECRET)
-        .update(payload)
+        .update(Buffer.concat([prefix, payload]))
         .digest("hex");
 
-    // Constant-time comparison (prevents timing attacks)
-    const isValid = crypto.timingSafeEqual(
-        Buffer.from(expected, "utf-8"),
-        Buffer.from(receivedSignature, "utf-8")
-    );
-
-    if (!isValid) {
+    const sigBuf = Buffer.from(sig, "utf-8");
+    const expBuf = Buffer.from(expected, "utf-8");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(expBuf, sigBuf)) {
         return res.status(401).send("Invalid signature");
     }
 
-    // Signature valid — process the event
     const event = JSON.parse(payload);
-
     switch (event.event) {
         case "invoice.paid":
-            fulfillOrder(event.invoice_id);
+            fulfillOrder(event.invoice.id);
             break;
         case "payment.detected":
-            showPendingStatus(event.invoice_id);
+            showPendingStatus(event.invoice.id);
             break;
         case "subscription.renewed":
-            logRenewal(event.subscription_id, event.invoice_id);
+            logRenewal(event.subscription.id, event.invoice_id);
             break;
         case "subscription.expired":
-            deactivateService(event.subscription_id);
+            deactivateService(event.subscription.id);
             break;
         case "subscription.trial_ended":
-            startBilling(event.subscription_id);
+            startBilling(event.subscription.id);
             break;
     }
 
@@ -299,33 +307,17 @@ app.post("/webhooks/ghostbill", express.raw({ type: "application/json" }), (req,
 
 ### curl (testing)
 
-Verify a webhook signature manually with curl and openssl:
+Verify a webhook signature manually with openssl:
 
 ```bash
-# Your webhook secret
 SECRET="whsec_your_secret_here"
+TS="$(date -u +%Y-%m-%dT%H:%M:%S+00:00)"
+DELIVERY_ID="11111111-2222-3333-4444-555555555555"
+PAYLOAD='{"event":"payment.confirmed","invoice":{"id":"inv-uuid","status":"paid"},"payment":{"id":"pay-uuid","confirmations":10},"timestamp":"2026-12-18T04:35:00+00:00"}'
 
-# The raw JSON payload (exact bytes as received)
-PAYLOAD='{"event":"payment.confirmed","event_id":"evt_abc123","invoice_id":"inv-uuid","payment_id":"pay-uuid","amount_atomic":500000000000,"amount_xmr":"0.500000000000","total_received_atomic":500000000000,"confirmations":10,"tx_hash":"7d8e...","invoice_status":"paid","timestamp":"2026-02-13T04:35:00Z"}'
+SIGNATURE=$(printf '%s.%s.%s' "$TS" "$DELIVERY_ID" "$PAYLOAD" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $NF}')
 
-# Compute HMAC-SHA256
-echo -n "$PAYLOAD" | openssl dgst -sha256 -hmac "$SECRET"
-
-# Compare the output with the X-GhostBill-Signature header value
-```
-
-To simulate sending a webhook to your endpoint:
-
-```bash
-SIGNATURE=$(echo -n "$PAYLOAD" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $2}')
-
-curl -X POST http://localhost:4000/webhooks/ghostbill \
-  -H "Content-Type: application/json" \
-  -H "X-GhostBill-Signature: $SIGNATURE" \
-  -H "X-GhostBill-Event: payment.confirmed" \
-  -H "X-GhostBill-Event-ID: evt_test123" \
-  -H "X-GhostBill-Timestamp: $(date +%s)" \
-  -d "$PAYLOAD"
+curl -X POST http://localhost:4000/webhooks/ghostbill   -H "Content-Type: application/json"   -H "X-GhostBill-Signature: $SIGNATURE"   -H "X-GhostBill-Signature-Version: v2"   -H "X-GhostBill-Event-Type: payment.confirmed"   -H "X-GhostBill-Delivery-Id: $DELIVERY_ID"   -H "X-GhostBill-Event-ID: $DELIVERY_ID"   -H "X-GhostBill-Timestamp: $TS"   -d "$PAYLOAD"
 ```
 
 ---
@@ -348,7 +340,7 @@ After **7 failed attempts**, the delivery is moved to the Dead Letter Queue (DLQ
 
 **Timeout:** 10 seconds per delivery attempt.
 
-**Jitter:** A random delay of 50–200ms is added to each delivery for metadata protection.
+**Jitter:** A random delay of 50-200ms is added to each delivery for metadata protection.
 
 **Tor routing:** All outgoing webhook deliveries are routed through Tor SOCKS5 proxy, so your endpoint's IP is never exposed to GhostBill's server.
 
@@ -453,15 +445,15 @@ Resets the attempt counter and schedules immediate re-delivery. Only deliveries 
 
 **3. Respond quickly.** Return `200 OK` immediately, then process the event asynchronously. If your handler takes longer than 10 seconds, GhostBill will consider it a failure and retry.
 
-**4. Handle duplicates.** Due to retries, your endpoint may receive the same event more than once. Use the `event_id` field to deduplicate — store processed event IDs and skip duplicates.
+**4. Handle duplicates.** Due to retries, your endpoint may receive the same event more than once. Use `X-GhostBill-Delivery-Id` (`X-GhostBill-Event-ID`) to deduplicate - store processed event IDs and skip duplicates.
 
 **5. Don't rely solely on `payment.detected`.** The `detected` status means the transaction is in the mempool but not yet confirmed. Wait for `payment.confirmed` or `invoice.paid` before fulfilling orders. A detected payment can become `orphaned`.
 
-**6. Monitor the Dead Letter Queue.** Check the DLQ regularly via the dashboard or API (`GET /v1/webhooks/dead-letters`). Failed deliveries often indicate endpoint issues — fix the root cause, then retry from DLQ.
+**6. Monitor the Dead Letter Queue.** Check the DLQ regularly via the dashboard or API (`GET /v1/webhooks/dead-letters`). Failed deliveries often indicate endpoint issues - fix the root cause, then retry from DLQ.
 
 **7. Handle subscription events.** For recurring billing, implement handlers for the key subscription events: `subscription.renewed` (new billing period), `subscription.payment_confirmed` (payment received), `subscription.past_due` (payment overdue), and `subscription.expired` (service should be deactivated).
 
-**8. Rotate secrets periodically.** Use `POST /v1/merchants/me/webhook-secret` to regenerate your webhook secret. Update your verification code immediately after rotation — the old secret is invalidated instantly.
+**8. Rotate secrets periodically.** Use `POST /v1/merchants/me/webhook-secret` to regenerate your webhook secret. Update your verification code immediately after rotation - the old secret is invalidated instantly.
 
 **9. Use HTTPS (or .onion).** Always use HTTPS for your webhook endpoint to protect the payload in transit. Alternatively, use a Tor hidden service (`.onion`) endpoint for maximum privacy.
 

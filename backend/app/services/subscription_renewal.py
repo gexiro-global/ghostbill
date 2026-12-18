@@ -1,7 +1,7 @@
-"""Subscription renewal logic — invoice creation, pending changes, billing anchor.
+"""Subscription renewal logic - invoice creation, pending changes, billing anchor.
 
 Extracted from subscription_service.py for maintainability.
-Phase 6C: event logging via log_renewal_event() helper.
+Logs renewal attempts via log_renewal_event().
 """
 
 import logging
@@ -27,7 +27,7 @@ from app.services.subscription_exceptions import SkipRenewalError
 logger = logging.getLogger(__name__)
 
 
-# ── Renewal Event Logger (Phase 6C) ─────────────────────────────────
+# Renewal Event Logger
 
 
 async def log_renewal_event(
@@ -50,7 +50,7 @@ async def log_renewal_event(
     await db.flush()
 
 
-# ── Billing Anchor ───────────────────────────────────────────────────────
+# Billing Anchor
 
 
 def calculate_next_due(anchor: datetime, interval_days: int, now: datetime | None = None) -> datetime:
@@ -74,7 +74,7 @@ def calculate_skipped_periods(period_start: datetime, next_due: datetime, interv
     return max(0, periods_advanced - 1)
 
 
-# ── Pending Changes ─────────────────────────────────────────────────────
+# Pending Changes
 
 
 def apply_pending_changes(sub: Subscription) -> dict | None:
@@ -108,14 +108,14 @@ def apply_pending_changes(sub: Subscription) -> dict | None:
     return changes if changes else None
 
 
-# ── Renewal Invoice ──────────────────────────────────────────────────────
+# Renewal Invoice
 
 
 async def create_renewal_invoice(
     db: AsyncSession,
     sub: Subscription,
 ) -> tuple[Invoice, SubscriptionPayment] | None:
-    """Public wrapper — loads merchant and delegates."""
+    """Public wrapper - loads merchant and delegates."""
     merchant_stmt = select(Merchant).where(Merchant.id == sub.merchant_id)
     merchant = (await db.execute(merchant_stmt)).scalar_one_or_none()
     if merchant is None:
@@ -132,7 +132,7 @@ async def _create_renewal_invoice(
     """Create invoice + subscription_payment for one period.
 
     Applies pending changes and uses billing anchor for next_due.
-    Phase 6C: logs renewal events for success, skip, pending_applied.
+    Logs renewal events for success, skip, and pending_applied.
     """
     period_start = sub.next_due_at
     period_end = period_start + timedelta(days=sub.interval_days)
@@ -234,7 +234,7 @@ async def _create_renewal_invoice(
         )
     )
 
-    # 8. Phase 6C: log success event
+    # 8. Log renewal success event
     await log_renewal_event(
         db,
         sub.id,
@@ -250,5 +250,5 @@ async def _create_renewal_invoice(
 
     await db.flush()
 
-    logger.info("Renewal: sub=%s, invoice=%s, %s→%s", sub.id, invoice.id, period_start.date(), period_end.date())
+    logger.info("Renewal: sub=%s, invoice=%s, %s->%s", sub.id, invoice.id, period_start.date(), period_end.date())
     return invoice, sp

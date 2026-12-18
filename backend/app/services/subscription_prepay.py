@@ -1,4 +1,4 @@
-"""Subscription pre-payment service — Phase 8B.
+"""Subscription pre-payment service.
 
 Handles:
     - Prepay invoice creation (N periods with discount)
@@ -230,12 +230,12 @@ async def handle_prepay_payment(
     new_next_due = current_start + timedelta(days=periods * sub.interval_days)
     sub.next_due_at = new_next_due
     sub.prepaid_until = new_next_due
-    sub.prepay_invoice_id = None  # Clear — prepay fulfilled
+    sub.prepay_invoice_id = None  # Clear - prepay fulfilled
 
     # Recover from past_due if applicable
     if sub.status == SubscriptionStatus.past_due:
         sub.status = SubscriptionStatus.active
-        logger.info("Subscription %s: past_due → active (prepay payment)", sub.id)
+        logger.info("Subscription %s: past_due -> active (prepay payment)", sub.id)
 
     # Audit
     db.add(

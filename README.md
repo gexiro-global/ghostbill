@@ -1,18 +1,84 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gexiro-global/ghostbill/main/assets/ghostbill_social_1280x640.png" alt="GhostBill - Non-Custodial Monero Payment Processor & Recurring Billing" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/gexiro-global/ghostbill/releases/tag/v1.3-rc4"><img src="https://img.shields.io/badge/Release-v1.3--rc4-ff6b2d?style=flat-square" alt="Release v1.3-rc4"></a>
+  <a href="https://github.com/gexiro-global/ghostbill/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-00c2a8?style=flat-square" alt="License AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/Custody-View--Only_Keys-12121a?style=flat-square" alt="View-Only Non-Custodial">
+  <img src="https://img.shields.io/badge/Network-Tor--Native-7D4698?style=flat-square" alt="Tor-Native">
+  <img src="https://img.shields.io/badge/Transaction_Fees-0%25-10B981?style=flat-square" alt="0% Fees">
+  <a href="https://github.com/gexiro-global/ghostbill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gexiro-global/ghostbill/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status"></a>
+</p>
+
 # GhostBill
 
-**Self-hostable Monero payment processor with recurring billing.**
+**Self-hosted, non-custodial Monero (XMR) payment processor with recurring billing.**
 
-Non-custodial. Privacy-first. Open source.
+GhostBill lets merchants accept one-time XMR payments and recurring subscriptions directly to their own wallets. The server holds only your Monero **secret view key** to derive per-invoice subaddresses and verify incoming funds, while spend keys remain offline on merchant hardware.
 
-GhostBill is a self-hosted Monero payment processor for merchants who need reliable, private, and automated billing — including recurring subscriptions. It detects payments in real time, manages invoice lifecycles, handles subscription renewals with grace periods, and delivers webhook notifications — all without ever holding your funds.
+Custodial gateways charge 0.5-2% per transaction and retain custody risk. General multi-coin processors treat Monero as a secondary plugin without native subscription billing. GhostBill provides a dedicated FastAPI core for Monero settlement, deterministic subscription renewals, and HMAC-signed webhooks with **0% transaction fees**.
 
-> **Status:** Audited release candidate (`v1.3-rc3`). Core payment processing and subscription lifecycle are tested across 5 security audit waves (82/99 findings closed). CI verifies clean install, migrations, lint/format, and the service-level release gate. Not yet battle-tested in high-volume production environments. v1.3-rc3 adds runtime hardening (wallet-rpc binding, strict encryption, Redis auth, container non-root).
+> **Release status (`v1.3-rc4`):** Audited release candidate. Core payment settlement, chain reorganization reversal, subscription lifecycles, and clean-install CI gates are verified automatically. High-volume production validation is ongoing; review [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [SECURITY.md](SECURITY.md) before accepting live funds.
 
 ---
 
-## Quick Start (Test / CI)
+## Why Merchants Choose GhostBill
 
-Verify GhostBill builds and passes tests from a clean checkout:
+- **Zero custody, zero transaction cut:** Funds settle directly from payer to merchant wallet with 0% protocol or platform commission.
+- **View-only server boundary:** `monero-wallet-rpc` receives only the primary address and secret view key (encrypted at rest with AES-256-GCM). Even on full server compromise, attackers cannot spend funds.
+- **Full subscription lifecycle:** Configurable billing intervals, trial periods (1-365 days), multi-period prepayments with discounts (1-36 periods), soft/hard grace windows, and scheduled pending plan updates.
+- **Reorg-safe confirmed settlement:** Mempool transactions trigger immediate UX updates, while invoice settlement waits for 10 confirmations and automatically reverts invoices if an orphaned payment disappears during a chain reorganization.
+- **Tor-native privacy:** Runs as a Tor hidden service by default, routes outbound webhooks and price lookups via SOCKS5 Tor, strips sensitive tokens from logs, and collects zero analytics.
+
+---
+
+## Capabilities & Protocol Footprint
+
+| Component | Specification |
+|---|---|
+| Core Engine | FastAPI (Python 3.12+), PostgreSQL 16 (14 tables, 15 migrations), Redis 7, `monero-wallet-rpc` |
+| REST API | 53 route endpoints across 13 modules (plus `/health` and internal renewal trigger) |
+| Invoice States | 7 states: `pending`, `paid`, `expired`, `partially_paid`, `overpaid`, `late_paid`, `cancelled` |
+| Subscription States | 6 states: `active`, `paused`, `past_due`, `cancelled`, `expired`, `trialing` |
+| Webhooks | 22 HMAC-SHA256 signed event types, replay headers, 7 retries over 38h, Dead Letter Queue |
+| Pagination & Auth | Stripe-style cursor pagination, `gb_live_`/`gb_test_` bcrypt keys, optional wallet signature auth |
+| Client Tooling | Included management CLI (`cli/ghostbill-cli.py`) and Python SDK (`ghostbill-python/`, Apache-2.0) |
+| Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`) |
+
+---
+
+## Open Core Editions
+
+GhostBill follows an Open Core distribution model operated by **Gexiro Global Enterprises Ltd**:
+
+| Edition | License / Price | Included |
+|---|---|---|
+| **Community Core** | `AGPL-3.0` / `$0` | Full payment core, 53 API endpoints, 22 webhooks, subscription engine, CLI, Python SDK |
+| **Starter** | Commercial / `$99/mo` | Licensed Merchant Dashboard UI (500 invoices/month), email support |
+| **Growth** | Commercial / `$249/mo` | Unlimited invoices, analytics visualizations, operator admin UI, priority support |
+| **Enterprise** | Commercial / `from $999/mo` | Dedicated SLA, custom integrations ([ghostbill.org/pricing](https://ghostbill.org/pricing)) |
+
+---
+
+## Trust Boundaries & Security Model
+
+| Asset / Secret | Held on GhostBill Server? | Protection Control |
+|---|---|---|
+| Monero Spend Key / Seed | Never | Remains offline; server cannot sign or broadcast transactions |
+| Monero Secret View Key | Encrypted at rest | AES-256-GCM with per-merchant contextual AAD (`ghostbill:viewkey:{id}`) |
+| Merchant API Keys | Hash only | 256-bit key material hashed with bcrypt; timing-normalized verification |
+| Webhook Signing Secrets | Stored per-merchant | Outbound requests signed with HMAC-SHA256 (`X-GhostBill-Signature`, timestamp, delivery ID); SSRF-blocked |
+| Background Workers | Distributed lock | Redis lease locks prevent duplicate renewal sweeps or double webhook dispatch |
+| Production Schema Exposure | Disabled | `/docs`, `/redoc`, and `/openapi.json` return `404` when `DEBUG=false` |
+
+See [docs/SECURITY.md](docs/SECURITY.md) for the complete threat model and [SECURITY.md](SECURITY.md) for coordinated vulnerability disclosure.
+
+---
+
+## Quick Start (Clean CI Verification)
+
+Verify that GhostBill builds from scratch, applies all migrations on an empty PostgreSQL instance, passes static security/lint gates (`ruff` + `bandit`), and passes the service-level test suite:
 
 ```bash
 git clone https://github.com/gexiro-global/ghostbill.git
@@ -21,175 +87,45 @@ cp .env.test.example .env.test
 ./scripts/ci-test.sh
 ```
 
-This builds containers from scratch, runs `alembic upgrade head` on a fresh PostgreSQL, checks lint/format, and executes the service-level test suite. No wallet-rpc, no Tor, no production secrets required.
-
-For self-hosted production deployment, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
----
-
-## Why GhostBill?
-
-**Non-custodial** — Operates with your view key only. The server is designed not to hold spend keys, so it cannot initiate Monero spends from merchant wallets.
-
-**Privacy-first** — No IP logging, no analytics, no tracking. Log redaction strips sensitive data. Timing jitter on responses. Tor hidden services supported for API and dashboard.
-
-**Real-time detection** — Payments detected in the mempool within seconds. Confirmed-only settlement (10 confirmations) prevents double-spend risk.
-
-**Full subscription lifecycle** — Recurring billing with configurable intervals, soft/hard grace periods, trial periods, pre-payment with discounts, and pending changes applied at next renewal.
-
-**Webhook delivery** — 22 event types, HMAC-SHA256 signed, 7 automatic retries over 38 hours, Dead Letter Queue for failed deliveries.
-
----
-
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| View-only wallet | Server holds view keys only; spend keys remain outside the server |
-| Subaddress per invoice | Unique payment address, no address reuse |
-| Confirmed-only settlement | 10-confirmation threshold before marking paid |
-| Reorg protection | Automatic reversal if confirmed payment is orphaned |
-| 7 invoice statuses | pending, paid, expired, partially_paid, overpaid, late_paid, cancelled |
-| 6 subscription statuses | active, paused, past_due, cancelled, expired, trialing |
-| 22 webhook events | HMAC-SHA256 signed, 7 retries, Dead Letter Queue |
-| Trial periods | 1–365 days, auto-activate on expiry |
-| Pre-payment | 1–36 periods upfront with configurable discounts |
-| Cursor pagination | Stripe-compatible (`starting_after`, `ending_before`, `has_more`) |
-| Monero signature auth | Passwordless dashboard login via wallet signing |
-| API key management | `gb_live_` / `gb_test_` keys, bcrypt hashed |
-| Rate limiting | IP-based sliding window + per-merchant limits |
-| AES-256-GCM encryption | View keys encrypted at rest |
-| Audit logging | Async, non-blocking |
-| SSE real-time | Server-Sent Events on payment pages |
-| Admin panel | Instance operator dashboard with health monitoring |
+No `wallet-rpc`, Tor daemon, or production secrets are required for the CI verification gate. For self-hosted production setup, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
 ## Architecture
 
 ```
-Client → Backend (FastAPI)
-             ├── PostgreSQL  (14 tables, 4 enums, 15 migrations)
-             ├── Redis       (rate limits, sessions, analytics cache)
-             └── wallet-rpc  (view-only, subaddress generation)
-                   └── monerod
-
-Dashboard → Frontend (Next.js 15)
+Client / Checkout  -->  FastAPI Core (:8000 / .onion)
+                             |-- PostgreSQL 16 (invoices, payments, subscriptions, audit log)
+                             |-- Redis 7       (rate limits, sessions, analytics cache, task leases)
+                             +-- monero-wallet-rpc (view-only, per-invoice subaddresses)
+                                   +-- monerod (pruned or full node)
 ```
-
-**Stack:** FastAPI + PostgreSQL + Redis + monero-wallet-rpc + Next.js 15 + Tailwind CSS
-
-**Docker Compose:** 4 service containers (postgres, redis, backend, walletrpc) + optional frontend.
-
----
-
-## API
-
-53 endpoints across 13 route modules. Authentication via `Authorization: Bearer gb_live_<hex>`.
-
-| Resource | Endpoints | Description |
-|----------|-----------|-------------|
-| Merchants | 4 | Register, profile, webhook secret |
-| Invoices | 4 | Create, list, get, cancel |
-| Payments | 2 | List, get |
-| Customers | 4 | Create, list, get, update |
-| Subscriptions | 9 | Full lifecycle, prepay, pending changes |
-| Webhooks | 5 | Deliveries, retry, DLQ |
-| API Keys | 3 | List, create, revoke |
-| Analytics | 3 | Revenue, invoice stats, subscription metrics |
-| Auth | 3 | Nonce, verify (Monero signature), logout |
-| Licenses | 4 | Admin CRUD, public verify |
-| Price | 1 | Current XMR rate |
-| Public | 3 | Public invoice view, SSE, payment page |
-| Admin | 8 | Operator dashboard, health, DLQ management |
-
-See [docs/API.md](docs/API.md) for the full reference with curl examples.
-
----
-
-## Webhook Events
-
-22 event types covering the full payment and subscription lifecycle:
-
-- **Payment (3):** `payment.detected`, `payment.confirmed`, `payment.orphaned`
-- **Invoice (7):** `invoice.paid`, `invoice.expired`, `invoice.partially_paid`, `invoice.overpaid`, `invoice.late_paid`, `invoice.exception_payment`, `invoice.reverted`
-- **Subscription (12):** `subscription.created`, `subscription.renewed`, `subscription.past_due`, `subscription.cancelled`, `subscription.payment_confirmed`, `subscription.updated`, `subscription.paused`, `subscription.resumed`, `subscription.expired`, `subscription.trial_started`, `subscription.trial_ended`, `subscription.prepaid`
-
-All webhooks are signed with HMAC-SHA256 (`X-GhostBill-Signature` header) and retried up to 7 times with exponential backoff. Failed deliveries move to the Dead Letter Queue.
-
-See [docs/WEBHOOKS.md](docs/WEBHOOKS.md) for verification examples and payload formats.
-
----
-
-## Security Model
-
-- View-only wallet architecture — spend key never on server
-- AES-256-GCM encryption for view keys at rest
-- bcrypt-hashed API keys with timing-safe comparison
-- HMAC-SHA256 webhook signatures with replay protection
-- Redis distributed leases on all background task loops
-- Confirmed-only settlement (10-confirmation threshold)
-- Automatic reorg reversal for orphaned payments
-- Rate limiting, CORS, security headers, log redaction
-- 5-wave security audit: 82 of 99 findings closed
-
-See [docs/SECURITY.md](docs/SECURITY.md) for the full threat model.
-
----
-
-## Testing
-
-CI verifies clean install, migrations, lint/format, and the service-level test suite:
-
-```bash
-# Local CI (mirrors GitHub Actions)
-./scripts/ci-test.sh
-
-# Run tests manually inside backend container
-docker compose exec backend python3 -m pytest tests/wave5 -v --tb=short
-```
-
-The Wave 5 test suite includes 59 service-level tests covering payment processing, reorg handling, idempotency, concurrency, webhook dispatch, subscription lifecycle, authorization, analytics, and test isolation. Tests call production service methods (e.g. `PaymentService.process_transfer()`) against a real database — not mocked.
 
 ---
 
 ## Documentation
 
-| Document | Description |
-|----------|-------------|
-| [API Reference](docs/API.md) | 53 endpoints, curl examples, authentication, error codes |
-| [Webhooks](docs/WEBHOOKS.md) | 22 events, HMAC verification, retry policy, DLQ |
-| [Security Model](docs/SECURITY.md) | Threat model, encryption, data retention |
-| [Deployment](docs/DEPLOYMENT.md) | Self-hosted setup: monerod, wallet-rpc, Tor, backups |
-| [Clearnet Setup](docs/clearnet-setup.md) | Optional clearnet guide with nginx, SSL, Cloudflare |
-| [Changelog](CHANGELOG.md) | Version history and audit wave details |
+| Guide | Purpose |
+|---|---|
+| [API Reference](docs/API.md) | Endpoints, authentication, cursor pagination, curl examples |
+| [Merchant Cookbook](docs/MERCHANT_COOKBOOK.md) | End-to-end payment, subscription, and reconciliation recipes |
+| [Webhooks](docs/WEBHOOKS.md) | 22 events, HMAC-SHA256 verification, retries, Dead Letter Queue |
+| [Webhook Debugging](docs/WEBHOOK_DEBUGGING.md) | Receiver verification in Python, Node.js, PHP, and DLQ triage |
+| [Security Model](docs/SECURITY.md) | Threat model, cryptography, retention policy, hardening checklist |
+| [Deployment](docs/DEPLOYMENT.md) | Release-candidate operational notes and secret hygiene |
+| [Clearnet Setup](docs/clearnet-setup.md) | Optional nginx reverse proxy, TLS, and Cloudflare configuration |
+| [Upgrade Guide](docs/UPGRADE.md) | Migrations, verification, and rollback procedures |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnosing node sync, wallet-rpc, webhook, and subscription issues |
+| [Changelog](CHANGELOG.md) | Release history |
 
 ---
 
-## License
+## License & Security
 
-GhostBill is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
-
-You can use, modify, and self-host GhostBill freely. If you modify it and offer it as a service, you must release your modifications under the same license.
-
----
-
-## Security
-
-Found a vulnerability? Do not open a public issue. See [SECURITY.md](SECURITY.md) for disclosure instructions.
-
-See [SECURITY.md](SECURITY.md) for our disclosure policy.
+- Core server, CLI, and migrations: [AGPL-3.0](LICENSE)
+- Python SDK (`ghostbill-python/`): [Apache-2.0](ghostbill-python/LICENSE)
+- Vulnerability reporting: see [SECURITY.md](SECURITY.md) or [https://ghostbill.org/security](https://ghostbill.org/security)
 
 ---
 
-## Roadmap
-
-- [ ] Python SDK (`pip install ghostbill`)
-- [ ] Plugin integrations (WooCommerce, WHMCS)
-- [ ] Expanded CI coverage (wave1–4 tests)
-
----
-
-**Built by Gexiro Global Enterprises Ltd.**
-
-Official project website: [ghostbill.org](https://ghostbill.org)
+**Gexiro Global Enterprises Ltd** - Gibraltar - [ghostbill.org](https://ghostbill.org)

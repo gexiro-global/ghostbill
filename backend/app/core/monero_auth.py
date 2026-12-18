@@ -10,7 +10,7 @@ Provides privacy-first login for dashboard:
 Nonce: single-use, 5 min TTL, stored in Redis.
 Session: 24h TTL, stored in Redis only (not DB).
 
-This is OPTIONAL — Bearer API keys (gb_live_/gb_test_) remain primary auth.
+This is OPTIONAL - Bearer API keys (gb_live_/gb_test_) remain primary auth.
 Monero signature is for maximum-privacy merchants.
 """
 
@@ -25,7 +25,7 @@ from app.services.monero_rpc import get_monero_rpc
 
 logger = logging.getLogger(__name__)
 
-# ─── Constants ───────────────────────────────────────────────────────────────
+# Constants
 
 NONCE_TTL_SECONDS: int = 300  # 5 minutes
 NONCE_PREFIX: str = "ghostbill_nonce:"
@@ -40,7 +40,7 @@ MONERO_ADDRESS_REGEX = re.compile(r"^4[1-9A-HJ-NP-Za-km-z]{94}$")
 MONERO_SIGNATURE_REGEX = re.compile(r"^SigV\d+[A-Za-z0-9+/=]+$")
 
 
-# ─── Address Validation ─────────────────────────────────────────────────────
+# Address Validation
 
 
 def validate_monero_address(address: str) -> bool:
@@ -63,7 +63,7 @@ def validate_signature_format(signature: str) -> bool:
     return bool(MONERO_SIGNATURE_REGEX.match(signature))
 
 
-# ─── Nonce Management ───────────────────────────────────────────────────────
+# Nonce Management
 
 
 async def generate_nonce(redis: Redis, address: str) -> str:
@@ -133,7 +133,7 @@ async def validate_nonce(redis: Redis, nonce: str, address: str) -> tuple[bool, 
     return True, ""
 
 
-# ─── Signature Verification ─────────────────────────────────────────────────
+# Signature Verification
 
 
 async def verify_monero_signature(address: str, data: str, signature: str) -> bool:
@@ -181,7 +181,7 @@ async def verify_monero_signature(address: str, data: str, signature: str) -> bo
         return False
 
 
-# ─── Session Management ─────────────────────────────────────────────────────
+# Session Management
 
 
 async def create_session(redis: Redis, merchant_id: str) -> str:

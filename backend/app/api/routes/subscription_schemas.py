@@ -1,8 +1,4 @@
-"""Pydantic schemas for subscription API routes.
-
-Phase 8A: +trial_days in create request, +trial fields in response.
-Phase 8B: +PrepayRequest, +prepaid fields in response.
-"""
+"""Pydantic schemas for subscription API routes."""
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -36,7 +32,7 @@ class SubscriptionCreateRequest(BaseModel):
     grace_days_soft: int = Field(default=3, ge=0, description="Days before past_due")
     grace_days_hard: int = Field(default=7, ge=0, description="Days before expired")
     start_at: str | None = Field(default=None, description="ISO datetime, default=now")
-    trial_days: int | None = Field(default=None, ge=1, le=365, description="Trial period in days (Phase 8A)")
+    trial_days: int | None = Field(default=None, ge=1, le=365, description="Trial period in days (1-365)")
     metadata: dict | None = Field(default=None, description="Arbitrary metadata")
 
     @field_validator("metadata")
@@ -48,7 +44,7 @@ class SubscriptionCreateRequest(BaseModel):
 
 
 class SubscriptionUpdateRequest(BaseModel):
-    """Phase 6A: PATCH fields. All optional. None = clear pending change."""
+    """PATCH fields; omitted or None clears pending changes."""
 
     amount_xmr: str | None = Field(default=None, description="New XMR amount (pending)")
     interval_days: int | None = Field(default=None, description="New interval (pending)")
@@ -65,7 +61,7 @@ class SubscriptionUpdateRequest(BaseModel):
 
 
 class PrepayRequest(BaseModel):
-    """Phase 8B: Pre-payment request."""
+    """Pre-payment request."""
 
     periods: int = Field(..., ge=1, le=36, description="Number of periods to prepay (1-36)")
 
@@ -91,9 +87,9 @@ class SubscriptionResponse(BaseModel):
     billing_anchor_at: str | None = None
     next_due_at: str | None = None
     cancelled_at: str | None = None
-    trial_days: int | None = None  # Phase 8A
-    trial_end_at: str | None = None  # Phase 8A
-    prepaid_until: str | None = None  # Phase 8B
+    trial_days: int | None = None
+    trial_end_at: str | None = None
+    prepaid_until: str | None = None
     metadata: dict | None = None
     pending_changes: PendingChangesResponse | None = None
     has_pending_changes: bool = False
@@ -107,14 +103,14 @@ class SubscriptionDetailResponse(SubscriptionResponse):
 
 
 class SubscriptionCursorResponse(BaseModel):
-    """Phase 6B: cursor pagination response."""
+    """Cursor-paginated subscription list response."""
 
     data: list[SubscriptionResponse]
     has_more: bool
 
 
 class PrepayResponse(BaseModel):
-    """Phase 8B: Pre-payment response with invoice details."""
+    """Pre-payment response with invoice details."""
 
     subscription_id: str
     invoice_id: str

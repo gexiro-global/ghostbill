@@ -27,7 +27,7 @@ GhostBill is designed with a **privacy-first, non-custodial** architecture. This
 
 GhostBill operates in **view-only mode**. When a merchant registers, they provide their Monero primary address and **secret view key**. The view key allows GhostBill to detect incoming payments, but it **cannot create transactions or move funds**. The merchant's spend key never leaves their wallet.
 
-Even in the worst-case scenario — a full server compromise with root access — an attacker could see transaction history and metadata, but moving funds requires the spend key, which the server is designed never to hold.
+Even in the worst-case scenario - a full server compromise with root access - an attacker could see transaction history and metadata, but moving funds requires the spend key, which the server is designed never to hold.
 
 **What GhostBill can do with a view key:**
 - Detect incoming payments to subaddresses
@@ -54,15 +54,15 @@ GhostBill's threat model considers 9 distinct threat actors and their potential 
 | **Cannot do** | Steal funds (no spend key exists on server) |
 | **Mitigation** | View keys encrypted with AES-256-GCM; master encryption key stored separately in `.env` (production: HashiCorp Vault); non-custodial architecture eliminates financial risk |
 
-### 2. External Attacker — API Abuse
+### 2. External Attacker - API Abuse
 
 | Aspect | Detail |
 |--------|--------|
 | **Can see** | Public endpoints (health, price) |
 | **Cannot do** | Access authenticated endpoints without valid API key |
-| **Mitigation** | API keys hashed with bcrypt (cost ≥ 12); rate limiting across 4 tiers; Fail2Ban for brute-force protection; constant-time key comparison (`hmac.compare_digest()`) |
+| **Mitigation** | API keys hashed with bcrypt (cost >= 12); rate limiting across 6 sliding-window tiers plus per-merchant limits; Fail2Ban for brute-force protection; constant-time key comparison (`hmac.compare_digest()`) |
 
-### 3. External Attacker — Webhook Spoofing
+### 3. External Attacker - Webhook Spoofing
 
 | Aspect | Detail |
 |--------|--------|
@@ -70,7 +70,7 @@ GhostBill's threat model considers 9 distinct threat actors and their potential 
 | **Cannot do** | Forge payment confirmations |
 | **Mitigation** | HMAC-SHA256 signature on every delivery (`X-GhostBill-Signature`); timestamp validation; unique event IDs for deduplication |
 
-### 4. External Attacker — Replay Attack
+### 4. External Attacker - Replay Attack
 
 | Aspect | Detail |
 |--------|--------|
@@ -78,15 +78,15 @@ GhostBill's threat model considers 9 distinct threat actors and their potential 
 | **Cannot do** | Re-trigger payment events |
 | **Mitigation** | Idempotent `event_id` fields; nonce validation for auth; timestamp checking |
 
-### 5. Network Snooper — Traffic Analysis
+### 5. Network Snooper - Traffic Analysis
 
 | Aspect | Detail |
 |--------|--------|
 | **Can see** | Encrypted traffic metadata |
 | **Cannot do** | Decrypt content or correlate users |
-| **Mitigation** | Tor Hidden Services for API + dashboard; all outgoing connections (webhooks, price feed) routed through Tor SOCKS5 proxy; 50–200ms timing jitter on all responses |
+| **Mitigation** | Tor Hidden Services for API + dashboard; all outgoing connections (webhooks, price feed) routed through Tor SOCKS5 proxy; 50-200ms timing jitter on all responses |
 
-### 6. Malicious Merchant — Cross-Tenant Access
+### 6. Malicious Merchant - Cross-Tenant Access
 
 | Aspect | Detail |
 |--------|--------|
@@ -94,7 +94,7 @@ GhostBill's threat model considers 9 distinct threat actors and their potential 
 | **Cannot do** | Access other merchants' data |
 | **Mitigation** | Row-level database isolation; every query filtered by `merchant_id`; API keys scoped to individual merchants |
 
-### 7. Malicious Subscriber — Payment Correlation
+### 7. Malicious Subscriber - Payment Correlation
 
 | Aspect | Detail |
 |--------|--------|
@@ -129,7 +129,7 @@ GhostBill uses standard, well-audited cryptographic primitives. No custom crypto
 | Target | Algorithm | Details |
 |--------|-----------|---------|
 | Merchant view keys | AES-256-GCM | Unique 12-byte nonce per encryption (`os.urandom`); master key from `MASTER_ENCRYPTION_KEY` env var |
-| API keys | bcrypt | Cost factor ≥ 12; only hash stored, plaintext shown once at creation |
+| API keys | bcrypt | Cost factor >= 12; only hash stored, plaintext shown once at creation |
 | Database fields | PostgreSQL encrypted connection | TLS between application and database |
 
 ### Signatures & Authentication
@@ -138,7 +138,7 @@ GhostBill uses standard, well-audited cryptographic primitives. No custom crypto
 |--------|-----------|---------|
 | Webhook signatures | HMAC-SHA256 | Per-merchant `webhook_secret`; signature over raw JSON body |
 | API key comparison | Constant-time | `hmac.compare_digest()` prevents timing attacks |
-| Dashboard auth | Monero message signing | Nonce → sign with wallet → verify via wallet-rpc |
+| Dashboard auth | Monero message signing | Nonce -> sign with wallet -> verify via wallet-rpc |
 
 ### Key Management
 
@@ -160,10 +160,10 @@ GhostBill supports two authentication methods:
 
 Used for programmatic access. Keys are prefixed for easy identification:
 
-- `gb_live_<hex32>` — production environment
-- `gb_test_<hex32>` — test environment
+- `gb_live_<hex32>` - production environment
+- `gb_test_<hex32>` - test environment
 
-Keys are looked up by prefix (first 8 chars stored in plaintext), then verified against the bcrypt hash. This avoids a full-table scan on every request.
+Keys are looked up by prefix (first 16 chars stored in `key_prefix`: e.g. `gb_live_` + 8 hex chars), then verified against the bcrypt hash. This avoids a full-table scan on every request.
 
 ### Monero Signature Authentication (Dashboard)
 
@@ -183,14 +183,16 @@ The auth middleware automatically detects the token type (`gb_live_`/`gb_test_` 
 
 ## Rate Limiting
 
-All endpoints are rate-limited using a Redis sliding window algorithm. Limits are enforced per API key hash (authenticated) or per IP (unauthenticated).
+All endpoints (except exempt `/health`, `/docs`, `/openapi.json` and internal bridge IPs) are rate-limited using Redis sliding windows (60s IP/key-tier window plus per-merchant `write` 120/min and `read` 300/min buckets).
 
-| Tier | Endpoints | Limit |
-|------|-----------|-------|
-| Strict | `POST /v1/merchants` | 5/hour |
-| Write | `POST /v1/invoices`, `POST /v1/api-keys` | 60/min |
-| Read | `GET` endpoints (authenticated) | 120/min |
-| Public | `GET /health`, `GET /v1/price` | 300/min |
+| Tier | Scope | Limit (60s window) |
+|------|-------|--------------------|
+| `starter` | Default authenticated API keys | 100/min |
+| `growth` | Growth-tier API keys | 300/min |
+| `enterprise` | Enterprise-tier API keys | 1000/min |
+| `public_api` | `/v1/invoices/{id}/public`, `/v1/invoices/{id}/events`, `/pay/{id}` | 300/min |
+| `tor_unauthenticated` | Shared unauthenticated bucket over Tor/loopback proxy | 30/min |
+| `unauthenticated` | Direct unauthenticated requests | 10/min |
 
 Rate limit status is communicated via response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` (on 429).
 
@@ -231,7 +233,7 @@ GhostBill is built for privacy-conscious merchants and their customers.
 - No external CDN dependencies in the API
 - No telemetry or crash reporting
 
-**Timing jitter:** Every API response has a random 50–200ms delay added, preventing timing-based correlation attacks.
+**Timing jitter:** Every API response has a random 50-200ms delay added, preventing timing-based correlation attacks.
 
 **Tor routing:** All outgoing connections (webhook deliveries, price feed queries) are routed through the Tor SOCKS5 proxy, preventing GhostBill's server IP from being exposed to merchant webhook endpoints or third-party services.
 
@@ -264,21 +266,21 @@ GhostBill logs 14 critical event types to the `audit_log` database table:
 | # | Event | Description |
 |---|-------|-------------|
 | 1 | `merchant.registered` | New merchant created |
-| 2 | `merchant.updated` | Merchant profile changed |
-| 3 | `merchant.webhook_secret_rotated` | Webhook secret regenerated |
-| 4 | `api_key.created` | New API key generated |
-| 5 | `api_key.revoked` | API key deactivated |
-| 6 | `invoice.created` | New invoice created |
-| 7 | `invoice.cancelled` | Invoice manually cancelled |
-| 8 | `invoice.expired` | Invoice expired |
-| 9 | `invoice.status_changed` | Invoice status transition |
-| 10 | `payment.detected` | Payment found in mempool |
-| 11 | `payment.confirmed` | Payment confirmed on chain |
-| 12 | `payment.orphaned` | Payment disappeared (reorg) |
-| 13 | `auth.login` | Dashboard session created |
-| 14 | `auth.logout` | Dashboard session revoked |
+| 2 | `merchant.updated` | Merchant profile updated |
+| 3 | `merchant.deleted` | Merchant account deleted |
+| 4 | `invoice.created` | New invoice created |
+| 5 | `invoice.cancelled` | Invoice cancelled |
+| 6 | `invoice.expired` | Invoice expired |
+| 7 | `payment.detected` | Payment found in mempool |
+| 8 | `payment.confirmed` | Payment confirmed on chain |
+| 9 | `payment.orphaned` | Payment disappeared (reorg) |
+| 10 | `webhook.delivered` | Webhook HTTP 2xx acknowledged |
+| 11 | `webhook.failed` | Webhook attempt failed |
+| 12 | `webhook.retried` | Webhook delivery retried |
+| 13 | `api_key.created` | New API key generated |
+| 14 | `api_key.revoked` | API key deactivated |
 
-Audit logging is **asynchronous** — events are dispatched via `asyncio.create_task()` and never block the API response. Each entry records the event type, merchant ID, metadata, and timestamp.
+Audit logging is **asynchronous** - events are dispatched via `asyncio.create_task()` and never block the API response. Each entry records the event type, merchant ID, metadata, and timestamp.
 
 ---
 
@@ -307,8 +309,8 @@ Audit logging is **asynchronous** — events are dispatched via `asyncio.create_
 
 | Measure | Configuration |
 |---------|---------------|
-| Network isolation | Internal Docker network; only backend exposes ports via `127.0.0.1` |
-| No host networking | Containers use bridge network |
+| Network isolation | `postgres`, `redis`, and `backend` use `ghostbill_net` bridge; backend binds `127.0.0.1:8013` |
+| `walletrpc` network binding | Uses `network_mode: host` strictly bound to `172.23.0.1:18083` to talk to `127.0.0.1:31208` `monerod` |
 | Resource limits | Memory and CPU limits per container |
 | Read-only filesystems | Where possible |
 | No privileged mode | All containers run unprivileged |
@@ -328,7 +330,7 @@ This checklist is verified before every release:
 **Cryptography:**
 - View keys encrypted with AES-256-GCM, unique nonce per encryption
 - Master encryption key stored externally (not in code/git)
-- API keys hashed with bcrypt (cost ≥ 12)
+- API keys hashed with bcrypt (cost >= 12)
 - HMAC-SHA256 for webhook signatures with replay protection
 - Constant-time comparison for all secret comparisons
 
@@ -358,7 +360,7 @@ This checklist is verified before every release:
 
 If you discover a security vulnerability in GhostBill, please report it responsibly:
 
-**Email:** https://ghostbill.org
+**Security disclosure:** https://ghostbill.org/security
 
 **What to include:**
 - Description of the vulnerability

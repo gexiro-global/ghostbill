@@ -1,7 +1,7 @@
 """
 Price API route.
 
-GET /v1/price — Return cached XMR price (no external call on request).
+GET /v1/price - Return cached XMR price (no external call on request).
 """
 
 from fastapi import APIRouter, Depends
@@ -22,7 +22,7 @@ async def get_price(
     Reads from Redis cache only. Background task updates every 60s.
     Returns stale: true if price is older than 10 minutes.
 
-    No authentication required — price is public data.
+    No authentication required - price is public data.
     """
     service = PriceFeedService(redis=redis)
     cached = await service.get_cached_price()

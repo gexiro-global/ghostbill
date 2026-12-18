@@ -2,141 +2,77 @@
 
 All notable changes to GhostBill are documented in this file.
 
+## [1.3-rc4] - 2026-12-18
+
+### Security
+
+- Disabled `/openapi.json` alongside `/docs` and `/redoc` when `DEBUG=false`, preventing schema and internal endpoint metadata exposure in production
+- Refactored `data_retention.py` cleanup queries to static SQL statements (zero Bandit static security findings across backend, CLI, and SDK)
+- Expanded CI security and quality gates with Ruff Unicode checks (`RUF001-003`), `bandit`, and automated `ghostbill-python` SDK tests
+
+### Changed
+
+- Version bumped across core, config, environment templates, and documentation to `1.3-rc4`
+- Standardized codebase comments, CLI output, checkout template (`pay.html`), and public documentation (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/*.md`)
+- Added repository social banner (`assets/ghostbill_social_1280x640.png`) and Open Core edition overview
+
 ## [1.3-rc3] - 2026-05-24
 
 ### Security
 
-- Hardened wallet-rpc network binding (bound to the Docker bridge gateway instead of all interfaces)
-- Enforced strict AAD validation in AES-GCM decrypt (no silent fallback)
-- Added Redis authentication (requirepass)
-- Backend container runs as non-root user
+- Bound `wallet-rpc` to the Docker bridge gateway interface (`172.23.0.1`) instead of public interfaces
+- Enforced strict AAD validation in AES-GCM decryption without silent unauthenticated fallback
+- Added Redis password authentication (`requirepass`) across compose and task helpers
+- Switched backend container runtime to non-root user (`uid 1001`)
 
 ### Fixed
 
-- Version alignment across all config files
-- API key updated_at tracking on raw DB updates
-- SSH hardening script distro compatibility
+- Aligned version numbers across configuration files and templates
+- Updated API key `updated_at` timestamp tracking and SSH hardening script distro portability
 
 ## [1.3-rc2] - 2026-05-24
 
 ### Changed
 
-- Prepared public release-candidate documentation
-- Removed landing page source from public repository (OPSEC)
-- Removed internal OUTREACH.md from public repository
-- Replaced direct email disclosure references with ghostbill.org
-- Corrected organization name to Gexiro Global Enterprises Ltd
-- Aligned public status with v1.3-rc2
-- Simplified deployment documentation for release-candidate safety
-
-### Verified
-
-- GitHub Actions CI green
-- Fresh clone CI release gate green
-- Secret scan clean
-- Public documentation reviewed for OPSEC
+- Updated public release-candidate documentation and corporate attribution (`Gexiro Global Enterprises Ltd`)
+- Separated landing site source from core repository and replaced direct email references with `ghostbill.org`
 
 ## [1.3-rc1] - 2026-05-24
 
 ### Added
 
-- CI/CD pipeline: GitHub Actions workflow, local CI runner (`scripts/ci-test.sh`)
-- Test compose stack (`docker-compose.test.yml`) with isolated `ghostbill-ci` project
-- Baseline migration with full Phase 0-4 DDL for clean install
-- `.env.test.example` for CI with test-only values
+- GitHub Actions CI pipeline and local runner (`scripts/ci-test.sh`) with isolated `docker-compose.test.yml`
+- Baseline raw-SQL Alembic migration covering core DDL for clean installations from an empty database
+- `.env.test.example` with non-production test configuration
 
-### Changed
+## [1.3-beta] - 2026-05-24
 
-- Baseline migration rewritten as raw SQL (fixes SQLAlchemy enum creation conflicts)
+### Security & Hardening
 
-## [1.3-beta-wave5] - 2026-05-24
-
-### Added
-
-- Wave 5 test suite: 59 service-level tests in `tests/wave5/`
-- Service-level test infrastructure: NullPool engine, FK-safe cleanup, setup-only helpers
-- Concurrent race tests via `asyncio.gather` with isolated engines
-- Cross-merchant authorization negative tests
-- Analytics semantic verification (confirmed-only, merchant isolation)
-- pytest markers: `service`, `integration`, `slow`, `stress`
-
-### Fixed
-
-- CRIT-10: Payment tests now use `PaymentService.process_transfer()` instead of direct DB INSERT
-- CRIT-11: Reorg tests use `PaymentService.handle_reorg()` instead of direct status UPDATE
-- CRIT-12: Duplicate transaction idempotency verified at service level
-- CRIT-13: Concurrent payment race conditions tested
-- CRIT-14: Conftest separates setup helpers from behavior under test
-- HIGH-24–30: Confirmation, webhook, subscription, auth, analytics coverage
-- MED-36: SSE, wallet failure, pagination, input validation coverage
-- LOW-19: pytest markers applied
-
-## [1.3-beta-wave4] - 2026-05-23
-
-### Fixed
-
-- 22 findings: distributed Redis leases on all 6 background loops, atomic webhook claiming (SELECT FOR UPDATE SKIP LOCKED), confirmed-only settlement, retention FK ordering, HMAC replay protection (timestamp + delivery_id), AES-GCM AAD binding
-
-## [1.3-beta-wave3b] - 2026-05-21
-
-### Fixed
-
-- 10 findings: subscription transition guards, grace period timing, prepay idempotency, billing anchor validation, public endpoint hardening
-
-## [1.3-beta-wave3a] - 2026-05-19
-
-### Fixed
-
-- 12 findings: confirmed-only settlement (10 conf threshold), reorg reversal for paid invoices, late_paid requires full confirmed amount, cancelled invoice exception recording, overpaid transition, prepay guard cleanup, XMR precision validation
-
-### Changed
-
-- Settlement model: two-phase detection (mempool) + confirmation (10 blocks)
-- TERMINAL_STATUSES reduced to `{cancelled}` only (paid is non-terminal for reorg)
-
-## [1.3-beta-wave2] - 2026-05-15
-
-### Fixed
-
-- 18 findings: X-Forwarded-For rate limiter bypass, internal renewal auth, log redaction on child loggers, config validation, SQL echo disabled, auth timing equalization, audit session isolation, middleware ordering, cursor tenant isolation, license soft enforcement, nonce burn, auth commit, Redis fail mode, SSE classification, email/metadata validation
-
-## [1.3-beta-wave1] - 2026-05-09
-
-### Fixed
-
-- 6 findings: 18 explicit FK ondelete, 12 CHECK constraints, 11 UNIQUE constraints, DLQ retry delivery plumbing
+- **Schema integrity:** Added unique constraints on `(invoice_id, tx_hash)` and subaddress coordinates, foreign-key indexes, check constraints, and explicit `ON DELETE` rules
+- **Auth & middleware:** Added trusted-proxy XFF handling, internal bearer verification, handler-level log redaction, timing-equalized API key lookup, and tenant-scoped cursor pagination
+- **Settlement correctness:** Enforced 10-confirmation settlement, automatic chain-reorg reversal for paid invoices, full-amount requirement on `late_paid`, cancelled-invoice exception logging, and atomic XMR validation
+- **Subscriptions & public checkout:** Synchronized grace deadlines with invoice expiry, centralized state transition guards, cached QR SVGs in Redis, and stripped sensitive metadata from public invoice responses by default
+- **Background workers & crypto:** Added Redis distributed leases on all 6 background loops, atomic `SKIP LOCKED` webhook claiming, SSRF blocking, HMAC replay headers, 256-bit key material, and child-first data retention deletes
+- **Service-level test suite:** Rebuilt integration tests (`tests/wave5/`) exercising real service boundaries, concurrency, reorg flows, and cross-merchant authorization isolation
 
 ## [1.2.0-beta] - 2026-05-01
 
 ### Added
 
-- License system: 4 tiers (Community/Starter/Growth/Enterprise), key generation, admin CRUD, public verification
-- Dashboard license gating: LicenseGate component, useLicense hook, tier badge
+- License system across 4 tiers (Community, Starter, Growth, Enterprise), key generation, admin CRUD, and public verification endpoint
+- Dashboard license gating support
 
 ## [1.1.0-beta] - 2026-04-27
 
 ### Added
 
-- Pre-payment model: 1–36 periods upfront with configurable discounts
-- Trial periods: 1–365 days with auto-activation
-- Subscription pending changes (amount, interval, grace periods)
-- Billing anchor for deterministic renewal dates
-- Analytics dashboard (revenue, invoice stats, subscription metrics)
-- SSE real-time events on payment pages
-- Cursor-based pagination on all list endpoints
-- Monero signature authentication for dashboard
-- Admin panel for instance operators
-- Dead Letter Queue with manual retry
-- 22 webhook event types
+- Pre-payment model (1-36 periods upfront with configurable discounts) and trial periods (1-365 days)
+- Subscription pending updates, deterministic billing anchors, analytics endpoints, and SSE payment page streaming
+- Stripe-compatible cursor pagination, Monero signature dashboard auth, operator admin endpoints, and webhook Dead Letter Queue (22 event types)
 
 ## [1.0.0-beta] - 2026-02-12
 
 ### Added
 
-- Core payment processing: invoice creation, subaddress generation, payment detection
-- 7 invoice statuses, 3 payment statuses
-- Basic subscription model with grace periods
-- Webhook delivery with HMAC-SHA256 signatures and retry
-- API key management
-- Docker Compose deployment (postgres, redis, backend, wallet-rpc)
-- Tor hidden service support
+- Core Monero payment processor: invoice creation, per-invoice subaddresses, payment detection, 7 invoice statuses, basic recurring subscriptions, HMAC-SHA256 webhooks, API keys, Docker Compose stack, and Tor support

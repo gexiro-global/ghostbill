@@ -307,7 +307,7 @@ class TestPrepay:
         assert data["discount_pct"] == 10
         assert data["invoice_id"] is not None
         assert data["prepaid_until"] is not None
-        # 3 periods × 1.0 XMR × 0.9 = 2.7 XMR
+        # 3 periods x 1.0 XMR x 0.9 = 2.7 XMR
         assert "2.7" in data["total_xmr"]
 
         # 4. Verify subscription has prepaid_until

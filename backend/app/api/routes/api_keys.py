@@ -1,9 +1,9 @@
-"""API Key management routes — list (cursor), create, revoke.
+"""API Key management routes - list (cursor), create, revoke.
 
 Endpoints:
-    GET    /v1/api-keys       — list all API keys (cursor pagination)
-    POST   /v1/api-keys       — create new API key (plaintext returned ONCE)
-    DELETE /v1/api-keys/{id}   — revoke (soft delete: is_active=false)
+    GET    /v1/api-keys       - list all API keys (cursor pagination)
+    POST   /v1/api-keys       - create new API key (plaintext returned ONCE)
+    DELETE /v1/api-keys/{id}   - revoke (soft delete: is_active=false)
 
 All endpoints require Bearer auth (merchant scope).
 Key format: gb_live_<hex32> / gb_test_<hex32>.
@@ -31,7 +31,7 @@ from app.utils.pagination import paginate_cursor, validate_cursor_params
 router = APIRouter(prefix="/api-keys", tags=["api-keys"])
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────
+# Helpers
 
 
 def _key_to_response(key: ApiKey) -> ApiKeyResponse:
@@ -46,7 +46,7 @@ def _key_to_response(key: ApiKey) -> ApiKeyResponse:
     )
 
 
-# ─── Routes ───────────────────────────────────────────────────────────
+# Routes
 
 
 @router.get("", response_model=ApiKeyCursorResponse)

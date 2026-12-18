@@ -17,7 +17,7 @@ RETRY_DELAYS: list[int] = [60, 300, 1800, 7200, 43200, 86400]
 JITTER_MIN: float = 0.05
 JITTER_MAX: float = 0.2
 
-# Valid event types (22 total — Wave 3A adds invoice.exception_payment and invoice.reverted)
+# Supported webhook event types (22 total)
 VALID_EVENTS: list[str] = [
     "payment.detected",
     "payment.confirmed",
@@ -34,13 +34,13 @@ VALID_EVENTS: list[str] = [
     "subscription.past_due",
     "subscription.cancelled",
     "subscription.payment_confirmed",
-    "subscription.updated",  # Phase 6A
-    "subscription.paused",  # Phase 6B
-    "subscription.resumed",  # Phase 6B
-    "subscription.expired",  # Phase 6B
-    "subscription.trial_started",  # Phase 8A
-    "subscription.trial_ended",  # Phase 8A
-    "subscription.prepaid",  # Phase 8B
+    "subscription.updated",
+    "subscription.paused",
+    "subscription.resumed",
+    "subscription.expired",
+    "subscription.trial_started",
+    "subscription.trial_ended",
+    "subscription.prepaid",
 ]
 
 
@@ -179,7 +179,7 @@ def build_subscription_payload(
 
 
 def build_subscription_updated_payload(subscription: Subscription) -> dict[str, Any]:
-    """Phase 6A: payload for subscription.updated event."""
+    """Payload for subscription.updated event."""
     payload = build_subscription_payload("subscription.updated", subscription)
     payload["subscription"]["current"] = {
         "amount_atomic": subscription.amount_atomic,

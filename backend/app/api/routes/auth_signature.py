@@ -1,9 +1,9 @@
 """
 Monero signature authentication routes.
 
-POST /v1/auth/nonce   — Request a nonce bound to a Monero address
-POST /v1/auth/verify  — Verify signature and get session token
-POST /v1/auth/logout  — Revoke session token
+POST /v1/auth/nonce   - Request a nonce bound to a Monero address
+POST /v1/auth/verify  - Verify signature and get session token
+POST /v1/auth/logout  - Revoke session token
 
 These endpoints are PUBLIC (no Bearer auth required).
 After verify, the returned gbs_ token works as Bearer token for all other routes.
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-# ─── Request / Response schemas ──────────────────────────────────────────────
+# Request / Response schemas
 
 
 class NonceRequest(BaseModel):
@@ -87,7 +87,7 @@ class LogoutResponse(BaseModel):
     revoked: bool
 
 
-# ─── Routes ──────────────────────────────────────────────────────────────────
+# Routes
 
 
 @router.post("/nonce", response_model=NonceResponse)
@@ -118,7 +118,7 @@ async def request_nonce(
     merchant = result.scalar_one_or_none()
 
     if merchant is None:
-        # Don't reveal whether address exists — generic error
+        # Don't reveal whether address exists - generic error
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Address not registered or merchant inactive.",

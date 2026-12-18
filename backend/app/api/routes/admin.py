@@ -1,16 +1,16 @@
-"""Admin API routes — instance operator panel.
+"""Admin API routes - instance operator panel.
 
 All endpoints (except /me) require admin authentication:
     Merchant must match ADMIN_MERCHANT_ID from .env.
 
-GET   /v1/admin/me                        — Check admin status
-GET   /v1/admin/merchants                 — List all merchants
-POST  /v1/admin/merchants/{id}/toggle     — Activate/deactivate merchant
-GET   /v1/admin/stats                     — Global stats
-GET   /v1/admin/health                    — Detailed system health
-GET   /v1/admin/dlq                       — Dead Letter Queue entries
-POST  /v1/admin/dlq/{id}/retry            — Retry DLQ entry
-POST  /v1/admin/trigger-renewal           — Trigger subscription renewal sweep
+GET   /v1/admin/me                        - Check admin status
+GET   /v1/admin/merchants                 - List all merchants
+POST  /v1/admin/merchants/{id}/toggle     - Activate/deactivate merchant
+GET   /v1/admin/stats                     - Global stats
+GET   /v1/admin/health                    - Detailed system health
+GET   /v1/admin/dlq                       - Dead Letter Queue entries
+POST  /v1/admin/dlq/{id}/retry            - Retry DLQ entry
+POST  /v1/admin/trigger-renewal           - Trigger subscription renewal sweep
 """
 
 import logging
@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-# ── Admin Guard ──────────────────────────────────────────────────────────
+# Admin Guard
 
 
 async def require_admin(merchant: Merchant = Depends(get_current_merchant)) -> Merchant:
@@ -60,7 +60,7 @@ async def require_admin(merchant: Merchant = Depends(get_current_merchant)) -> M
     return merchant
 
 
-# ── Response Schemas ───────────────────────────────────────────────────
+# Response Schemas
 
 
 class AdminMerchantInfo(BaseModel):
@@ -136,14 +136,14 @@ class AdminActionResponse(BaseModel):
     message: str
 
 
-# ── Routes ────────────────────────────────────────────────────────────
+# Routes
 
 
 @router.get("/me", response_model=AdminMeResponse)
 async def admin_check(
     merchant: Merchant = Depends(get_current_merchant),
 ):
-    """Check if current merchant has admin access. No 403 — just returns bool."""
+    """Check if current merchant has admin access. No 403 - just returns bool."""
     is_admin = bool(settings.admin_merchant_id) and str(merchant.id) == settings.admin_merchant_id
     return AdminMeResponse(is_admin=is_admin, merchant_id=str(merchant.id))
 
@@ -408,7 +408,7 @@ async def retry_dlq_entry(
 
     await db.commit()
 
-    logger.info("Admin retried DLQ %s → new delivery %s", dlq_id, new_delivery.id)
+    logger.info("Admin retried DLQ %s -> new delivery %s", dlq_id, new_delivery.id)
     return AdminActionResponse(
         success=True,
         message=f"DLQ entry re-queued as delivery {new_delivery.id}",

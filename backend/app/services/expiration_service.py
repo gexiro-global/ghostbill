@@ -1,5 +1,5 @@
 """
-Invoice expiration service — batch-expire pending invoices.
+Invoice expiration service - batch-expire pending invoices.
 
 Called by background task (invoice_expirer.py) every 60 seconds.
 
@@ -8,8 +8,8 @@ Race condition protection:
     detection engine processes a payment in the same second as expiry,
     the invoice won't be incorrectly expired.
 
-    - Detection runs first → marks paid → expiration skips (NOT EXISTS)
-    - Expiration runs first → marks expired → detection finds expired → marks late_paid
+    - Detection runs first -> marks paid -> expiration skips (NOT EXISTS)
+    - Expiration runs first -> marks expired -> detection finds expired -> marks late_paid
 
 Expired invoices dispatch invoice.expired webhooks after the atomic status update.
 """
@@ -119,6 +119,6 @@ class ExpirationService:
         return expired_ids
 
 
-# ─── Module-level instance ───────────────────────────────────────────────────
+# Module-level instance
 
 expiration_service = ExpirationService()

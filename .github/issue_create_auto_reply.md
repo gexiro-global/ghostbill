@@ -14,7 +14,7 @@ Any other channel claiming to represent GhostBill is **not** affiliated with the
 ## GhostBill maintainers will NEVER ask you to
 
 - Share your Monero seed phrase or mnemonic
-- Share your spend key (private key) — GhostBill is non-custodial; we never need it
+- Share your spend key (private key) - GhostBill is non-custodial; we never need it
 - Send wallet files or wallet backups
 - Share production secrets (`.env`, `MASTER_ENCRYPTION_KEY`, `SECRET_KEY`, API keys)
 - Grant SSH or shell access to your server

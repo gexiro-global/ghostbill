@@ -1,10 +1,8 @@
 # =============================================================================
 # GhostBill CI Pipeline
 # =============================================================================
-# Proves that GhostBill can be built, migrated, linted, formatted, and tested
-# from a clean checkout using only test fixtures and non-production services.
-#
-# No wallet-rpc, no Tor, no production secrets, no frontend.
+# Verifies lint, security static checks, Python SDK tests, container build,
+# clean migrations, and the service-level test suite.
 # =============================================================================
 
 name: CI
@@ -20,21 +18,49 @@ permissions:
 
 jobs:
   lint:
-    name: Lint & Format
+    name: Lint, Format & Security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - name: Install ruff
-        run: pip install "ruff==0.17.3"
+      - name: Install lint and static analysis tools
+        run: pip install "ruff==0.17.3" "bandit==1.9.4"
 
-      - name: ruff check
-        run: ruff check --config backend/pyproject.toml backend/app/
+      - name: ruff check (backend & CLI)
+        run: ruff check --config backend/pyproject.toml backend/app/ cli/
 
-      - name: ruff format
-        run: ruff format --check --config backend/pyproject.toml backend/app/
+      - name: ruff format (backend & CLI)
+        run: ruff format --check --config backend/pyproject.toml backend/app/ cli/
+
+      - name: ruff check (Python SDK)
+        run: ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+
+      - name: ruff format (Python SDK)
+        run: ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+
+      - name: bandit security scan
+        run: bandit -q -ll -r backend/app cli ghostbill-python/src
+
+  sdk-test:
+    name: Python SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install SDK and test dependencies
+        run: |
+          pip install --no-cache-dir ./ghostbill-python "pytest==9.0.3" "pytest-asyncio>=0.24.0"
+
+      - name: Run Python SDK test suite
+        run: pytest ghostbill-python/tests -v --tb=short
 
   test:
     name: Build, Migrate & Test
@@ -60,8 +86,7 @@ jobs:
         run: |
           docker compose -p ghostbill-ci -f docker-compose.test.yml up -d backend
           for i in $(seq 1 30); do
-            if docker compose -p ghostbill-ci -f docker-compose.test.yml exec backend \
-              curl -sf http://localhost:8000/health >/dev/null 2>&1; then
+            if docker compose -p ghostbill-ci -f docker-compose.test.yml exec backend curl -sf http://localhost:8000/health >/dev/null 2>&1; then
               echo "Backend healthy after ${i}s"
               break
             fi
@@ -75,13 +100,7 @@ jobs:
 
       - name: Run tests
         run: |
-          # CI runs wave5 only: service-level tests designed for CI.
-          # wave1-4 + root tests excluded (host port deps, relative paths).
-          # See scripts/ci-test.sh for full rationale.
-          docker compose -p ghostbill-ci -f docker-compose.test.yml exec backend \
-            python3 -m pytest \
-              tests/wave5 \
-              -v --tb=short
+          docker compose -p ghostbill-ci -f docker-compose.test.yml exec backend python3 -m pytest tests/wave5 -v --tb=short
 
       - name: Teardown
         if: always()

@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     # App
     app_name: str = "GhostBill"
-    app_version: str = "1.3-rc3"
+    app_version: str = "1.3-rc4"
     app_env: str = "production"
     debug: bool = False
     secret_key: str = ""
@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     internal_secret: str = ""
 
     # Admin (operator of this GhostBill instance)
-    admin_merchant_id: str = ""  # Phase 9: set in .env to enable admin panel
+    admin_merchant_id: str = ""  # Set in .env to enable operator admin panel
 
     # PostgreSQL
     postgres_user: str = "ghostbill"

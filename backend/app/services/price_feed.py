@@ -23,7 +23,7 @@ from app.core.tor_proxy import tor_proxy
 
 logger = logging.getLogger(__name__)
 
-# ─── Constants ───────────────────────────────────────────────────────────────
+# Constants
 
 REDIS_KEY = "xmr_price"
 STALE_THRESHOLD_SECONDS = 600  # 10 minutes
@@ -43,7 +43,7 @@ KRAKEN_PARAMS = {
 HTTP_TIMEOUT = 10.0  # seconds
 
 
-# ─── Price Feed Service ─────────────────────────────────────────────────────
+# Price Feed Service
 
 
 class PriceFeedService:

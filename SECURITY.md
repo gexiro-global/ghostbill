@@ -4,44 +4,44 @@
 
 Please do not open public GitHub issues for security vulnerabilities.
 
-Use the official GhostBill website for current security contact and disclosure instructions:
+Current disclosure instructions and security contact details are published at:
 
-https://ghostbill.org
+https://ghostbill.org/security
 
-Do not include private keys, wallet seeds, production secrets, customer data, or exploit payloads against third-party systems.
+Never include private spend keys, wallet seeds, production `.env` secrets, customer records, or live exploit payloads against third-party deployments.
 
 ## Scope
 
-In scope:
-
+**In scope:**
 - GhostBill backend API (`backend/app/`)
-- Database schema and migrations
-- Authentication and authorization logic
-- Webhook signature verification
-- Payment detection, confirmation, settlement, and reorg logic
-- Subscription lifecycle management
+- Database schema and Alembic migrations (`backend/migrations/`)
+- Authentication, session, and API key verification logic
+- Webhook signing, SSRF filtering, and delivery queue logic
+- Payment detection, confirmation threshold, settlement, and chain reorg reversal
+- Subscription lifecycle and state transitions
+- `ghostbill-python` SDK (`ghostbill-python/`)
 
-Out of scope:
+**Out of scope:**
+- Public marketing website (`ghostbill.org` static content)
+- Upstream Monero protocol or `monero-wallet-rpc` bugs
+- Third-party upstream dependency advisories without a reachable GhostBill vector
+- Denial-of-service or social engineering tests
 
-- GhostBill landing page / website source
-- Monero protocol vulnerabilities
-- monero-wallet-rpc vulnerabilities
-- Third-party dependency vulnerabilities
-- Social engineering
+## Security Architecture & Verification
 
-## Security Audit History
+GhostBill's codebase is hardened around deterministic state transitions and defense-in-depth controls:
 
-GhostBill has undergone a 5-wave automated security audit covering ~11,200 lines of backend code across 67 files. 82 of 99 identified findings have been resolved.
+| Control Domain | Implemented Safeguards |
+|---|---|
+| Schema Integrity | Explicit foreign-key `ON DELETE` rules, check constraints, and unique invoice/subaddress indexes |
+| Auth & Perimeter | Trusted-proxy-aware rate limiting, timing-normalized API key checks, internal bearer auth, log redaction |
+| Payment Settlement | Confirmed-only settlement (10 confirmations), automatic reorg reversal, atomic piconero validation |
+| Subscription Lifecycle | Strict transition guards, synchronized grace/expiry bounds, idempotent prepay fulfillment |
+| Background & Crypto | Redis distributed leases, `FOR UPDATE SKIP LOCKED` webhook claiming, SSRF filter, AES-GCM contextual AAD |
+| Production Hardening | Non-root container (`uid 1001`), Redis `requirepass`, `/openapi.json` & `/docs` disabled when `DEBUG=false` |
 
-| Wave | Focus | Findings Closed |
-|------|-------|----------------|
-| Wave 1 | Schema hardening (FK, CHECK, UNIQUE constraints) | 6 |
-| Wave 2 | Auth, rate limiting, log redaction, config validation | 18 |
-| Wave 3A | Payment settlement correctness (confirmed-only, reorg) | 12 |
-| Wave 3B | Subscription semantics, transition guards | 10 |
-| Wave 4 | Background tasks, webhook atomicity, crypto hardening | 22 |
-| Wave 5 | Service-level test suite rebuild (59 tests) | 14 |
+See [docs/SECURITY.md](docs/SECURITY.md) for the complete technical threat model.
 
 ## Disclosure
 
-We prefer coordinated disclosure for good-faith reports.
+We follow coordinated vulnerability disclosure for good-faith reports.

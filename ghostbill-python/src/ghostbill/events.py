@@ -1,4 +1,4 @@
-"""Webhook event constants from backend/app/services/webhook_payloads.py for server v1.3-rc3.
+"""Webhook event constants from backend/app/services/webhook_payloads.py for server v1.3-rc4.
 
 The server code currently defines 22 events. docs/WEBHOOKS.md currently documents only 20 events; that drift is a
 backlog item, and the SDK follows the code source of truth.

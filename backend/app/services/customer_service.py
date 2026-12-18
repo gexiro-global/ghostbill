@@ -1,5 +1,5 @@
 """
-Customer business logic — create, update, get, list.
+Customer business logic - create, update, get, list.
 
 Merchant isolation enforced on every operation.
 external_id uniqueness scoped per merchant.
@@ -17,16 +17,16 @@ from app.db.models import Customer
 
 logger = logging.getLogger(__name__)
 
-# ── Sentinel for PATCH (distinguish 'not provided' from 'set to None') ──────
+# Sentinel for PATCH (distinguish 'not provided' from 'set to None')
 
 _UNSET = object()
 
-# ── Simple email regex (not exhaustive, just sanity check) ──────────────────
+# Simple email regex (not exhaustive, just sanity check)
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-# ── Exceptions ──────────────────────────────────────────────────────────────
+# Exceptions
 
 
 class CustomerError(Exception):
@@ -53,7 +53,7 @@ class CustomerConflictError(CustomerError):
     pass
 
 
-# ── Service ─────────────────────────────────────────────────────────────────
+# Service
 
 
 class CustomerService:
@@ -197,6 +197,6 @@ class CustomerService:
         return customer
 
 
-# ── Module-level instance ───────────────────────────────────────────────────
+# Module-level instance
 
 customer_service = CustomerService()

@@ -4,7 +4,11 @@ All notable changes to GhostBill are documented in this file.
 
 ## [Unreleased]
 
-- Prepared `ghostbill-python` `0.2.1` (`Development Status :: 5 - Production/Stable`) for zero-secret PyPI OIDC publishing via `.github/workflows/publish-sdk.yml` and the `pypi` GitHub environment
+## [sdk-v0.2.1] - 2026-12-18
+
+### Changed
+
+- Published `ghostbill` `0.2.1` (`Development Status :: 5 - Production/Stable`) live on PyPI (`https://pypi.org/project/ghostbill/0.2.1/`) via OIDC Trusted Publishing (`.github/workflows/publish-sdk.yml` + `pypi` GitHub environment, tag `sdk-v0.2.1`)
 
 ## [1.3.0] - 2026-12-18
 

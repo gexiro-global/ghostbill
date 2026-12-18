@@ -1,6 +1,6 @@
 # GhostBill Security Audit & Verification Summary
 
-**Baseline:** `v1.3.0` GA (`main` + `ghostbill-python 0.2.0` + `@gexiro/ghostbill 0.1.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
+**Baseline:** `v1.3.0` GA (`main` + `ghostbill 0.2.1` (`PyPI`) + `@gexiro/ghostbill 0.1.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
 **Repository:** [https://github.com/gexiro-global/ghostbill](https://github.com/gexiro-global/ghostbill)
 **Audit Date:** 2026-12-18
 
@@ -24,13 +24,13 @@ Out of scope for this report: upstream Monero `monerod`/`monero-wallet-rpc` bina
 
 ## 2. Automated Static Analysis & Test Results
 
-All checks below ran cleanly after the `ghostbill-python 0.2.0` upgrade on 2026-12-18:
+All checks below ran cleanly after the `ghostbill 0.2.1` (`PyPI`) upgrade on 2026-12-18:
 
 | Check | Tool / Command | Result | Scope & Notes |
 |---|---|---|---|
 | Linting (Backend & CLI) | `ruff check --config backend/pyproject.toml backend/app/ cli/` | PASS (`0` issues) | `ruff 0.15.12`, strict `E/F/W/I/B/UP` + Unicode checks |
 | Formatting (Backend & CLI) | `ruff format --check --config backend/pyproject.toml backend/app/ cli/` | PASS (`68` files) | Deterministic formatting across backend & CLI |
-| Linting (Python SDK) | `ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`0` issues) | Covers `ghostbill-python 0.2.0` and full SDK test suite |
+| Linting (Python SDK) | `ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`0` issues) | Covers `ghostbill 0.2.1` (`PyPI`) and full SDK test suite |
 | Formatting (Python SDK) | `ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`19` files) | Clean formatting and ASCII hygiene (`RUF001-003`) |
 | SAST Security Scan | `bandit -q -ll -r backend/app cli ghostbill-python/src` | PASS (`0` findings) | `bandit 1.9.4`, medium/high severity filter (`-ll`) |
 | AST / Secret Rule Scan | `semgrep scan --config p/python --config p/security-audit --config p/secrets` | PASS (`0` true positives) | `semgrep 1.182.1`, `0` errors; `2` triaged false positives (see Section 3) |

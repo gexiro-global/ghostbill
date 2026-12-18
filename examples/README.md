@@ -1,13 +1,15 @@
 # GhostBill Merchant Examples
 
-Runnable integration templates built against `ghostbill-python 0.2.0`.
+Runnable integration templates built against `ghostbill 0.2.1`.
 
 ## Install SDK
 
-Install from a GitHub Release wheel or directly from the repository:
+Install from PyPI (`ghostbill`) or directly from the repository:
 
 ```bash
-pip install https://github.com/gexiro-global/ghostbill/releases/download/sdk-v0.2.0/ghostbill-0.2.0-py3-none-any.whl
+pip install ghostbill
+# Or pin exact version:
+pip install ghostbill==0.2.1
 # Or from a local checkout:
 pip install -e ./ghostbill-python
 ```

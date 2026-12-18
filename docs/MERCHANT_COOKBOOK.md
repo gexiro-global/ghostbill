@@ -434,7 +434,7 @@ That's the full flow. Everything else (subscriptions, prepayments, DLQ, analytic
 
 When you're ready to integrate, read [`API.md`](./API.md) for the complete endpoint catalog and [`WEBHOOKS.md`](./WEBHOOKS.md) for verification snippets in Python and Node.
 
-### Python SDK (`ghostbill-python 0.2.0`) Quick Equivalent
+### Python SDK (`ghostbill 0.2.1` on PyPI) Quick Equivalent
 
 For Python applications, the `ghostbill` SDK handles auth headers, cursor parameters, retries, and HMAC-SHA256 `v2` verification directly. See runnable templates in [`examples/merchant_quickstart.py`](../examples/merchant_quickstart.py) and [`examples/fastapi_webhook_receiver.py`](../examples/fastapi_webhook_receiver.py):
 

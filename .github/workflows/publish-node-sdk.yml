@@ -39,11 +39,9 @@ jobs:
         run: npm test
 
       - name: Type-check bundled .d.ts declarations
-        working-directory: ghostbill-node
-        run: >-
-          npx --yes typescript@5.7.3 --noEmit --strict --module nodenext
-          --moduleResolution nodenext --target es2022
-          src/index.d.ts src/webhooks.d.ts
+        run: |
+          npm --prefix /tmp/tsc-tools install --no-save --silent typescript@5.7.3 @types/node@22.10.0
+          /tmp/tsc-tools/node_modules/.bin/tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 --typeRoots /tmp/tsc-tools/node_modules/@types ghostbill-node/src/index.d.ts ghostbill-node/src/webhooks.d.ts
 
       - name: Verify npm pack tarball contents
         working-directory: ghostbill-node

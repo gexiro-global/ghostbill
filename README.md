@@ -112,6 +112,7 @@ Client / Checkout  -->  FastAPI Core (:8000 / .onion)
 | [Webhooks](docs/WEBHOOKS.md) | 22 events, HMAC-SHA256 verification, retries, Dead Letter Queue |
 | [Webhook Debugging](docs/WEBHOOK_DEBUGGING.md) | Receiver verification in Python, Node.js, PHP, and DLQ triage |
 | [Security Model](docs/SECURITY.md) | Threat model, cryptography, retention policy, hardening checklist |
+| [Security Audit](docs/SECURITY-AUDIT.md) | Static analysis (`ruff`, `bandit`, `semgrep`), triage, and verified controls |
 | [Deployment](docs/DEPLOYMENT.md) | Release-candidate operational notes and secret hygiene |
 | [Clearnet Setup](docs/clearnet-setup.md) | Optional nginx reverse proxy, TLS, and Cloudflare configuration |
 | [Upgrade Guide](docs/UPGRADE.md) | Migrations, verification, and rollback procedures |

@@ -362,6 +362,8 @@ If you discover a security vulnerability in GhostBill, please report it responsi
 
 **Security disclosure:** https://ghostbill.org/security
 
+**Audit verification summary:** [docs/SECURITY-AUDIT.md](SECURITY-AUDIT.md)
+
 **What to include:**
 - Description of the vulnerability
 - Steps to reproduce

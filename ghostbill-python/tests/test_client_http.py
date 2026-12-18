@@ -40,7 +40,7 @@ def test_all_sync_resource_routes() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == f"Bearer {API_KEY}"
-        assert request.headers["User-Agent"].startswith("ghostbill-python/0.2.0")
+        assert request.headers["User-Agent"].startswith("ghostbill-python/0.2.1")
         body = json.loads(request.content.decode("utf-8")) if request.content else None
         recorded.append((request.method, request.url.path, request.url.query.decode("utf-8"), body))
         return httpx.Response(200, json={"ok": True, "path": request.url.path})

@@ -15,7 +15,7 @@ def test_version_string() -> None:
     import ghostbill
     from ghostbill import __version__
 
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.2.1"
     assert __version__ in ghostbill.__version__
 
 

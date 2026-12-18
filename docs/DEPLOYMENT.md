@@ -1,10 +1,10 @@
 # GhostBill Deployment
 
-GhostBill is currently published as an audited release candidate.
+GhostBill `v1.3.0` is published for production self-hosting (General Availability).
 
 For safety, this public repository documents the CI/test path first. Production deployment requires careful handling of wallet files, Monero node configuration, secrets, backups, and network exposure.
 
-## Verify the release candidate
+## Verify a clean checkout
 
 ```bash
 git clone https://github.com/gexiro-global/ghostbill.git
@@ -22,4 +22,4 @@ cp .env.test.example .env.test
 - Verify all network exposure before accepting real payments
 - Configure Tor hidden services or reverse proxy as needed
 
-Detailed production deployment documentation will be published after the release-candidate hardening pass.
+Detailed production deployment documentation will be published alongside [docs/UPGRADE.md](UPGRADE.md) and [docs/clearnet-setup.md](clearnet-setup.md).

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gexiro-global/ghostbill/releases/tag/v1.3-rc4"><img src="https://img.shields.io/badge/Release-v1.3--rc4-ff6b2d?style=flat-square" alt="Release v1.3-rc4"></a>
+  <a href="https://github.com/gexiro-global/ghostbill/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/Release-v1.3.0_GA-10B981?style=flat-square" alt="Release v1.3.0 GA"></a>
   <a href="https://github.com/gexiro-global/ghostbill/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-00c2a8?style=flat-square" alt="License AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/Custody-View--Only_Keys-12121a?style=flat-square" alt="View-Only Non-Custodial">
   <img src="https://img.shields.io/badge/Network-Tor--Native-7D4698?style=flat-square" alt="Tor-Native">
@@ -19,7 +19,7 @@ GhostBill lets merchants accept one-time XMR payments and recurring subscription
 
 Custodial gateways charge 0.5-2% per transaction and retain custody risk. General multi-coin processors treat Monero as a secondary plugin without native subscription billing. GhostBill provides a dedicated FastAPI core for Monero settlement, deterministic subscription renewals, and HMAC-signed webhooks with **0% transaction fees**.
 
-> **Release status (`v1.3-rc4`):** Audited release candidate. Core payment settlement, chain reorganization reversal, subscription lifecycles, and clean-install CI gates are verified automatically. High-volume production validation is ongoing; review [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [SECURITY.md](SECURITY.md) before accepting live funds.
+> **Release status (`v1.3.0` GA):** General Availability release. Core payment settlement, chain reorganization reversal, subscription lifecycles, official Python/Node.js SDKs, WooCommerce/WHMCS integrations, and 6/6 enforced CI/security gates are verified. Review [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [SECURITY.md](SECURITY.md) when operating production nodes.
 
 ---
 

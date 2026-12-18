@@ -1,6 +1,6 @@
 # GhostBill Webhook Debugging Guide
 
-**Applies to:** v1.3-rc4.
+**Applies to:** v1.3.0.
 **Audience:** merchants and backend integrators implementing or debugging webhook receivers; operators diagnosing delivery problems.
 **Scope:** delivery lifecycle, signature verification, idempotency, retries, dead-letter queue, and event-specific handling.
 
@@ -41,7 +41,7 @@ Never paste production secrets, full bodies, or `X-GhostBill-Signature` values i
 
 GhostBill posts JSON to your `webhook_url` for every event your merchant has subscribed to. Source of truth: `backend/app/services/webhook_payloads.py` and `backend/app/services/webhook_service.py`.
 
-**Constants (v1.3-rc4):**
+**Constants (v1.3.0):**
 
 | Constant | Value | Source |
 |---|---|---|
@@ -52,7 +52,7 @@ GhostBill posts JSON to your `webhook_url` for every event your merchant has sub
 | Content-Type | `application/json` | `webhook_service.py` |
 | User-Agent | `GhostBill-Webhook/1.0` | `webhook_service.py` |
 
-**Event registry (22 events in v1.3-rc4):**
+**Event registry (22 events in v1.3.0):**
 
 * `payment.detected`, `payment.confirmed`, `payment.orphaned`
 * `invoice.paid`, `invoice.expired`, `invoice.partially_paid`, `invoice.overpaid`, `invoice.late_paid`, `invoice.exception_payment`, `invoice.reverted`

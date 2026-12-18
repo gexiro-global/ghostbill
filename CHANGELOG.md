@@ -4,6 +4,13 @@ All notable changes to GhostBill are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-18
+
+### Changed
+
+- Promoted GhostBill core, CLI, configuration templates, and public documentation to General Availability (`1.3.0`)
+- Consolidated audited GA baseline across `ghostbill-python 0.2.0`, `@gexiro/ghostbill 0.1.0`, `woocommerce-v0.1.0`, `whmcs-v0.1.0`, and `6/6` enforced CI gates
+
 ### Added
 
 - Added official zero-dependency Node.js / TypeScript SDK under `ghostbill-node/` (`@gexiro/ghostbill` `0.1.0`, tag `node-sdk-v0.1.0`, `Apache-2.0`) covering all GhostBill API namespaces, cursor pagination, idempotent retries, `redirect: 'manual'` 3xx protection, TypeScript declarations (`.d.ts`), constant-time `webhooks.constructEvent()` (`v2`/`v1`), runnable `examples/node_webhook_receiver.mjs`, and 13 `node --test` suites

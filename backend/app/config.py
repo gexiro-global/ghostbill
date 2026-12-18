@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     # App
     app_name: str = "GhostBill"
-    app_version: str = "1.3-rc4"
+    app_version: str = "1.3.0"
     app_env: str = "production"
     debug: bool = False
     secret_key: str = ""

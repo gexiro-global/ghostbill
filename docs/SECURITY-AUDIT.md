@@ -1,6 +1,6 @@
 # GhostBill Security Audit & Verification Summary
 
-**Baseline:** `v1.3-rc4` (`main` + `ghostbill-python 0.2.0`)
+**Baseline:** `v1.3-rc4` (`main` + `ghostbill-python 0.2.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
 **Repository:** [https://github.com/gexiro-global/ghostbill](https://github.com/gexiro-global/ghostbill)
 **Audit Date:** 2026-12-18
 
@@ -13,6 +13,8 @@ This report summarizes source-level static analysis, dependency/secret scanning,
 - **Backend API & Workers (`backend/app/`)** - FastAPI application, SQLAlchemy models, authentication/session logic, rate limiter, settlement engine, chain reorg reversal, and webhook dispatcher
 - **Operator CLI (`cli/`)** - Administrative and merchant tooling
 - **Python SDK (`ghostbill-python/src/`)** - Synchronous (`GhostBill`), asynchronous (`AsyncGhostBill`), and HMAC-SHA256 webhook verification module (`ghostbill.webhooks`)
+- **WooCommerce Plugin (`integrations/woocommerce/ghostbill-woocommerce/`, `0.1.0`, `GPL-3.0-or-later`)** - Classic & Block Checkout, HPOS CRUD, WP REST webhook verifier, redirect-blocked HTTP client
+- **WHMCS Module (`integrations/whmcs/ghostbill-whmcs/`, `0.1.0`, `Apache-2.0`)** - HMAC-signed checkout launcher, `GET /v1/invoices/{id}` authoritative callback processor, cURL redirect isolation
 - **Production Runtime Controls** - Container isolation, Redis authentication, network egress proxy, and disabled OpenAPI exposure (`DEBUG=false`)
 
 Out of scope for this report: upstream Monero `monerod`/`monero-wallet-rpc` binaries, third-party hosting environments, and static website marketing pages (`ghostbill.org`).
@@ -33,6 +35,10 @@ All checks below ran cleanly after the `ghostbill-python 0.2.0` upgrade on 2026-
 | AST / Secret Rule Scan | `semgrep scan --config p/python --config p/security-audit --config p/secrets` | PASS (`0` true positives) | `semgrep 1.182.1`, `0` errors; `2` triaged false positives (see Section 3) |
 | Python SDK Tests | `pytest ghostbill-python/tests -v` | PASS (`54` passed) | Zero-network `httpx.MockTransport` + webhook `v2`/`v1` verification |
 | Backend Domain Tests | `PYTHONPATH=backend pytest tests/wave3a tests/wave3b tests/wave4 -q` | PASS (`48` passed) | Pure service/domain logic, state transitions, and guards |
+| WooCommerce AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/php --config p/javascript --config p/security-audit --config p/secrets integrations/woocommerce` | PASS (`0` findings) | `142` rules across `10` PHP & JS files |
+| WooCommerce Unit & E2E Lab | `php integrations/woocommerce/tests/run_tests.php` + Docker `WordPress 7.1.3` / `WooCommerce 11.4.1` HPOS lab | PASS (`32` unit + live E2E) | Real checkout conversion, Block registry, Apache REST `v2` webhook state machine & reorg hold |
+| WHMCS AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/php --config p/security-audit --config p/secrets integrations/whmcs` | PASS (`0` findings) | All gateway, signer, cURL client, callback & test PHP files |
+| WHMCS Unit & E2E Lab | `php integrations/whmcs/tests/run_tests.php` + Docker Apache/PHP `8.3` WHMCS harness + `ghostbill-backend` | PASS (`32` unit + live E2E) | Tamper check, `checkout.php` `303`, authoritative status guard, `addInvoicePayment`, duplicate & reorg handling |
 | Full Container E2E CI | `.github/workflows/ci.yml` (`Build, Migrate & Test`) | Automated on PR/main | Clean PostgreSQL 16 + Redis 7 + Alembic migration + `tests/wave5` |
 
 ---
@@ -55,6 +61,7 @@ Running `p/python`, `p/security-audit`, and `p/secrets` across `backend/app`, `c
 - **Non-Custodial Fund Isolation:** GhostBill only stores encrypted Monero view keys (AES-256-GCM with contextual AAD). Spend keys never touch backend configuration, database tables, or containers.
 - **API Key & Session Authentication:** Merchant API keys use prefix indexing backed by bcrypt verification hashes (`cost >= 12`) with timing normalization on unknown prefixes; internal routes use constant-time `hmac.compare_digest` over bearer secrets.
 - **Webhook Authenticity & Replay Protection:** Server deliveries sign `{timestamp}.{delivery_id}.{payload_bytes}` (`X-GhostBill-Signature-Version: v2`) with HMAC-SHA256. The Python SDK enforces `v2` header presence, validates timestamp freshness within `tolerance_seconds` (default `300s`), rejects unparseable timestamps or mismatched event types, and verifies signatures with `hmac.compare_digest`.
+- **Merchant Integration Hardening (WooCommerce & WHMCS):** Both PHP gateways validate base URLs (`http`/`https` only), sanitize path parameters via `safe_path_segment`, disable HTTP redirect credential forwarding (`redirection => 0` / `CURLOPT_FOLLOWLOCATION = false`), enforce constant-time `hash_equals` on `HMAC-SHA256 v2` signatures with replay windows, fail closed on stale `/v1/price` feeds, and halt fulfillment (`on-hold` / `REORG ALERT`) on `invoice.reverted` / `payment.orphaned`. WHMCS additionally verifies authoritative `GET /v1/invoices/{id}` status (`paid`/`overpaid`) before calling `addInvoicePayment`.
 - **SSRF, Path Safety & Egress Isolation:** Webhook URLs pass SSRF validation against loopback/private targets, outbound traffic routes through Tor SOCKS5 when configured, `ghostbill-python` escapes path parameters via `safe_path_segment` (blocking `/`, `\`, `.`, `..`, and blank identifiers before issuing HTTP requests), and `follow_redirects=False` prevents credential forwarding on redirects.
 - **Payment Settlement & Reorg Resilience:** Invoices settle only after `10` Monero confirmations (`confirmations >= 10`), enforce atomic piconero validation, and automatically handle chain reorganization reversals (`invoice.reverted`).
 - **Production Perimeter Hardening:** Backend containers run unprivileged (`uid 1001`), Redis enforces `requirepass`, OpenAPI/Swagger endpoints (`/openapi.json`, `/docs`) return `404` when `DEBUG=false`, and GitHub Private Vulnerability Reporting, Secret Scanning, Push Protection, and Dependabot security updates are active.

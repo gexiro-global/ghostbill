@@ -454,3 +454,16 @@ For WordPress and WooCommerce merchants (`8.0+`, HPOS, and Block Checkout), inst
 ### WHMCS Hosting & VPN Billing Module (`whmcs-v0.1.0`)
 
 For WHMCS (`8.x+`, PHP `8.1+`) hosting and VPN providers, install the drop-in `modules/` package from [`integrations/whmcs/ghostbill-whmcs/`](../integrations/whmcs/ghostbill-whmcs/README.md) or download `ghostbill-whmcs-0.1.0.zip` from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases). Invoice viewing uses an HMAC-signed launch token (`checkout.php`) to allocate GhostBill subaddresses strictly on checkout submission, and `modules/gateways/callback/ghostbill.php` verifies `HMAC-SHA256 v2` signatures alongside an authoritative `GET /v1/invoices/{id}` confirmation before crediting balances.
+
+### Node.js / TypeScript SDK (`@gexiro/ghostbill 0.1.0`) Quick Equivalent
+
+For Node.js (`>=20`) or TypeScript services, install `@gexiro/ghostbill` (`Apache-2.0`, zero runtime dependencies) and see [`examples/node_webhook_receiver.mjs`](../examples/node_webhook_receiver.mjs):
+
+```js
+import { GhostBill, webhooks } from "@gexiro/ghostbill";
+
+const client = new GhostBill({ apiKey: "gb_live_...", baseUrl: "https://your-ghostbill.example" });
+const invoice = await client.invoices.create({ amountXmr: "0.5", description: "ORDER-1001", expiresIn: 3600 });
+
+const event = webhooks.constructEvent({ payload: rawBodyBuffer, headers: req.headers, secret: "whsec_..." });
+```

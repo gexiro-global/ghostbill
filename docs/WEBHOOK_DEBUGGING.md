@@ -176,6 +176,8 @@ def verify_ghostbill_signature(
 
 ### 4.2. Node.js
 
+> **Recommended (`@gexiro/ghostbill >= 0.1.0`):** Use `webhooks.constructEvent({ payload: rawBodyBuffer, headers: req.headers, secret, toleranceSeconds: 300 })` (see [examples/node_webhook_receiver.mjs](../examples/node_webhook_receiver.mjs)). Manual stdlib verification below is shown for zero-dependency reference.
+
 ```javascript
 const crypto = require("crypto");
 

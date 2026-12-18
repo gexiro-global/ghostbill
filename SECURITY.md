@@ -40,7 +40,7 @@ GhostBill's codebase is hardened around deterministic state transitions and defe
 | Background & Crypto | Redis distributed leases, `FOR UPDATE SKIP LOCKED` webhook claiming, SSRF filter, AES-GCM contextual AAD |
 | Production Hardening | Non-root container (`uid 1001`), Redis `requirepass`, `/openapi.json` & `/docs` disabled when `DEBUG=false` |
 
-See [docs/SECURITY.md](docs/SECURITY.md) for the complete technical threat model.
+See [docs/SECURITY.md](docs/SECURITY.md) for the complete technical threat model and [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) for verified static analysis and test results.
 
 ## Disclosure
 

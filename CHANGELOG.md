@@ -13,6 +13,7 @@ All notable changes to GhostBill are documented in this file.
 ### Changed
 
 - Upgraded `ghostbill-python` classifier to Beta (`0.2.0`) and bumped GitHub Actions workflow dependencies (`actions/checkout` `7.0.1`, `actions/setup-python` `7.1.0`)
+- Added `.github/workflows/publish-sdk.yml` for tag-triggered PyPI OIDC Trusted Publishing (`sdk-v*`) with SHA-pinned GitHub Actions
 
 ## [1.3-rc4] - 2026-12-18
 

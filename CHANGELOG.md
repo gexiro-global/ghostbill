@@ -2,6 +2,18 @@
 
 All notable changes to GhostBill are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Implemented complete `ghostbill-python` `0.2.0` SDK (`GhostBill` sync client, `AsyncGhostBill` async client, 9 resource namespaces, retry/backoff, Tor SOCKS5 `proxy` option, path-traversal guards, `ghostbill.webhooks` HMAC-SHA256 `v2`/`v1` verification, and 54 `httpx.MockTransport` unit tests)
+- Added `docs/SECURITY-AUDIT.md` summarizing clean static analysis (`ruff`, `bandit`, `semgrep`) and automated test verification
+- Added runnable merchant integration examples under `examples/` (`merchant_quickstart.py`, `fastapi_webhook_receiver.py`)
+
+### Changed
+
+- Upgraded `ghostbill-python` classifier to Beta (`0.2.0`) and bumped GitHub Actions workflow dependencies (`actions/checkout` `7.0.1`, `actions/setup-python` `7.1.0`)
+
 ## [1.3-rc4] - 2026-12-18
 
 ### Security

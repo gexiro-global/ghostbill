@@ -132,6 +132,8 @@ All examples assume:
 
 ### 4.1. Python
 
+> **Recommended (`ghostbill-python >= 0.2.0`):** Use `ghostbill.webhooks.construct_event(raw_body, request.headers, secret, tolerance_seconds=300)` (see [examples/fastapi_webhook_receiver.py](../examples/fastapi_webhook_receiver.py)). Manual stdlib verification below is shown for zero-dependency reference.
+
 ```python
 import hmac
 import hashlib

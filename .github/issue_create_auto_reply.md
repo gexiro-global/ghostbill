@@ -38,4 +38,4 @@ Never paste `.env` contents, view keys, spend keys, wallet seeds, or anything th
 
 For security issues that should not be public, please follow the disclosure process described in [SECURITY.md](../SECURITY.md) instead of opening a public issue.
 
-— GhostBill maintainers
+- GhostBill maintainers

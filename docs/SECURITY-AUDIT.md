@@ -1,6 +1,6 @@
 # GhostBill Security Audit & Verification Summary
 
-**Baseline:** `v1.3.0` GA (`main` + `ghostbill 0.2.1` (`PyPI`) + `@gexiro/ghostbill 0.1.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
+**Baseline:** `v1.3.0` GA (`main` + `ghostbill 0.2.1` (`PyPI`) + `@gexiro/ghostbill 0.1.1` (`npm`, Sigstore SLSA Provenance) + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
 **Repository:** [https://github.com/gexiro-global/ghostbill](https://github.com/gexiro-global/ghostbill)
 **Audit Date:** 2026-12-18
 

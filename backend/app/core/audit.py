@@ -3,7 +3,7 @@ Async audit event logging.
 
 14 event types covering all critical operations.
 Writes to audit_log table via fire-and-forget asyncio.create_task().
-NEVER blocks API response — errors are logged, not raised.
+NEVER blocks API response - errors are logged, not raised.
 
 Existing audit_log schema (from Alembic):
     id          UUID PK
@@ -112,7 +112,7 @@ async def audit_log(
     Uses existing audit_log table schema from Alembic migration.
     Column mapping: event -> action, metadata -> details.
 
-    On failure, logs error but does NOT raise — audit must never break API flow.
+    On failure, logs error but does NOT raise - audit must never break API flow.
 
     Args:
         db: Ignored caller session. Audit writes use an independent session.

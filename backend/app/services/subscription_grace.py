@@ -3,13 +3,13 @@
 Extracted from subscription_service.py for maintainability.
 
 Grace logic:
-    soft (3d default): active → past_due
-    hard (7d default): past_due → expired
-    recovery: past_due with paid invoice → active
+    soft (3d default): active -> past_due
+    hard (7d default): past_due -> expired
+    recovery: past_due with paid invoice -> active
 
-Phase 6B: fires subscription.expired event on hard grace.
-Phase 6C: logs renewal events (grace_soft, grace_hard, grace_recovered).
-Phase 8B: detects prepay invoices and delegates to subscription_prepay.
+Fires subscription.expired event on hard grace.
+Logs renewal events (grace_soft, grace_hard, grace_recovered).
+Detects prepay invoices and delegates to subscription_prepay.
 """
 
 import logging
@@ -38,8 +38,8 @@ async def handle_subscription_payment(
 ) -> None:
     """Called when invoice transitions to paid/overpaid/late_paid.
 
-    Phase 8B: detects prepay invoices and creates N subscription_payments.
-    Otherwise recovers subscription from past_due → active if applicable.
+    Detects prepay invoices and records per-period subscription_payments.
+    Otherwise recovers subscription from past_due -> active if applicable.
     """
     # Check if this is a prepay invoice
     invoice_stmt = select(Invoice).where(Invoice.id == invoice_id)
@@ -49,7 +49,7 @@ async def handle_subscription_payment(
 
     meta = invoice.metadata_json or {}
     if meta.get("prepay") is True:
-        # Phase 8B: handle prepay payment
+        # Handle prepay payment
         sub_id_str = meta.get("subscription_id")
         if sub_id_str:
             sub_stmt = select(Subscription).where(Subscription.id == uuid.UUID(sub_id_str)).with_for_update()
@@ -100,7 +100,7 @@ async def handle_subscription_payment(
 
     if sub.status == SubscriptionStatus.past_due:
         transition_subscription_status(sub, SubscriptionStatus.active)
-        logger.info("Subscription %s: past_due → active (invoice %s paid)", sub.id, invoice_id)
+        logger.info("Subscription %s: past_due -> active (invoice %s paid)", sub.id, invoice_id)
 
     await db.flush()
 
@@ -109,12 +109,12 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
     """Check all subscriptions for grace period violations.
 
     Returns dict: {soft, hard, recovered}.
-    Phase 6C: logs renewal events for each transition.
+    Logs renewal events for each transition.
     """
     now = datetime.now(timezone.utc)
     counts = {"soft": 0, "hard": 0, "recovered": 0}
 
-    # Soft grace: active → past_due
+    # Soft grace: active -> past_due
     soft_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
@@ -129,11 +129,11 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
     for sub in (await db.execute(soft_stmt)).scalars().all():
         transition_subscription_status(sub, SubscriptionStatus.past_due)
         counts["soft"] += 1
-        logger.info("Subscription %s → past_due (soft grace)", sub.id)
-        # Phase 6C: log event
+        logger.info("Subscription %s -> past_due (soft grace)", sub.id)
+        # Log renewal event
         await log_renewal_event(db, sub.id, "grace_soft")
 
-    # Hard grace: past_due → expired (Phase 6B: fires subscription.expired)
+    # Hard grace: past_due -> expired
     hard_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
@@ -149,10 +149,10 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
     for sub in (await db.execute(hard_stmt)).scalars().all():
         transition_subscription_status(sub, SubscriptionStatus.expired)
         counts["hard"] += 1
-        logger.info("Subscription %s → expired (hard grace)", sub.id)
-        # Phase 6C: log event
+        logger.info("Subscription %s -> expired (hard grace)", sub.id)
+        # Log renewal event
         await log_renewal_event(db, sub.id, "grace_hard")
-        # Phase 6B: fire subscription.expired event
+        # Fire subscription.expired event
         try:
             from app.services.webhook_service import webhook_service
 
@@ -165,7 +165,7 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
         except Exception as exc:
             logger.warning("Failed to fire subscription.expired for %s: %s", sub.id, exc)
 
-    # Recovery: past_due with paid invoice → active
+    # Recovery: past_due with paid invoice -> active
     recovery_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
@@ -185,8 +185,8 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
     for sub in (await db.execute(recovery_stmt)).scalars().all():
         transition_subscription_status(sub, SubscriptionStatus.active)
         counts["recovered"] += 1
-        logger.info("Subscription %s → active (recovery)", sub.id)
-        # Phase 6C: log event
+        logger.info("Subscription %s -> active (recovery)", sub.id)
+        # Log renewal event
         await log_renewal_event(db, sub.id, "grace_recovered")
 
     if any(counts.values()):

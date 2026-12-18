@@ -1,8 +1,8 @@
-"""Payment API routes — read-only endpoints with cursor pagination.
+"""Payment API routes - read-only endpoints with cursor pagination.
 
 Endpoints:
-    GET /v1/payments            — list payments for merchant (filter: invoice_id, status)
-    GET /v1/payments/{id}       — get single payment by ID
+    GET /v1/payments            - list payments for merchant (filter: invoice_id, status)
+    GET /v1/payments/{id}       - get single payment by ID
 
 All endpoints require Bearer auth (merchant scope).
 """
@@ -24,7 +24,7 @@ from app.utils.pagination import paginate_cursor, validate_cursor_params
 router = APIRouter(prefix="/payments", tags=["payments"])
 
 
-# ─── Schemas ──────────────────────────────────────────────────────────
+# Schemas
 
 
 class PaymentResponse(BaseModel):
@@ -48,7 +48,7 @@ class PaymentCursorResponse(BaseModel):
     has_more: bool
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────
+# Helpers
 
 
 def _payment_to_response(payment) -> PaymentResponse:
@@ -67,7 +67,7 @@ def _payment_to_response(payment) -> PaymentResponse:
     )
 
 
-# ─── Routes ───────────────────────────────────────────────────────────
+# Routes
 
 
 @router.get("", response_model=PaymentCursorResponse)

@@ -1,11 +1,11 @@
-"""Subscription update logic — pending changes for next renewal cycle.
+"""Subscription update logic - pending changes for next renewal cycle.
 
-Phase 6A: PATCH semantics with pending_* fields.
-    - Financial fields → pending_* (applied at renewal)
-    - metadata → immediate (non-financial)
-    - value=None → clear pending change
-    - Terminal states → blocked (409)
-    - Paused → allowed
+PATCH semantics with pending_* fields applied on next renewal.
+    - Financial fields -> pending_* (applied at renewal)
+    - metadata -> immediate (non-financial)
+    - value=None -> clear pending change
+    - Terminal states -> blocked (409)
+    - Paused -> allowed
 """
 
 import logging
@@ -87,7 +87,7 @@ async def update_subscription(
     if eff_hard < eff_soft:
         raise SubscriptionValidationError("grace_days_hard must be >= grace_days_soft.")
 
-    # Metadata — immediate
+    # Metadata - immediate
     if metadata is not _UNSET:
         sub.metadata_json = metadata
 

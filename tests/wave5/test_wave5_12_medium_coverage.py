@@ -73,3 +73,9 @@ async def test_list_endpoint_shows_created(client, db_session, service_merchant)
 async def test_admin_key_empty_rejected(client):
     resp = await client.get("/v1/admin/stats")
     assert resp.status_code in (401, 403)
+
+
+async def test_openapi_and_docs_disabled_in_prod(client):
+    for path in ("/openapi.json", "/docs", "/redoc"):
+        resp = await client.get(path)
+        assert resp.status_code == 404

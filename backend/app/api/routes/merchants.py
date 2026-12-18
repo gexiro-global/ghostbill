@@ -1,10 +1,10 @@
 """
 Merchant API routes.
 
-POST /v1/merchants       — Register new merchant (public, no auth)
-GET  /v1/merchants/me    — Get current merchant (auth required)
-PATCH /v1/merchants/me   — Update current merchant (auth required)
-POST /v1/merchants/me/webhook-secret — Regenerate webhook secret (auth required)
+POST /v1/merchants       - Register new merchant (public, no auth)
+GET  /v1/merchants/me    - Get current merchant (auth required)
+PATCH /v1/merchants/me   - Update current merchant (auth required)
+POST /v1/merchants/me/webhook-secret - Regenerate webhook secret (auth required)
 """
 
 import logging
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/merchants", tags=["merchants"])
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-# ─── Request / Response schemas ──────────────────────────────────────────────────
+# Request / Response schemas
 
 
 class MerchantRegisterRequest(BaseModel):
@@ -107,7 +107,7 @@ class MerchantMeResponse(BaseModel):
     email: str | None
     monero_address: str
     webhook_url: str | None
-    prepay_plans: list[dict] | None = None  # Phase 8B
+    prepay_plans: list[dict] | None = None
     environment: str
     is_active: bool
     created_at: str
@@ -136,7 +136,7 @@ class MerchantUpdateResponse(BaseModel):
     name: str
     email: str | None
     webhook_url: str | None
-    prepay_plans: list[dict] | None = None  # Phase 8B
+    prepay_plans: list[dict] | None = None
     updated_at: str
     message: str = "Merchant updated successfully."
 
@@ -146,7 +146,7 @@ class WebhookSecretResponse(BaseModel):
     message: str = "New webhook secret generated. Update your integration."
 
 
-# ─── Helpers ────────────────────────────────────────────────────────────────────
+# Helpers
 
 
 def _validate_prepay_plans(plans: list[dict]) -> list[dict]:
@@ -173,7 +173,7 @@ def _validate_prepay_plans(plans: list[dict]) -> list[dict]:
     return validated
 
 
-# ─── Routes ────────────────────────────────────────────────────────────────────
+# Routes
 
 
 @router.post(
@@ -292,7 +292,7 @@ async def update_me(
     if body.webhook_url is not None:
         merchant.webhook_url = body.webhook_url
         changed_fields.append("webhook_url")
-    # Phase 8B: prepay plans
+    # Prepay discount plans
     if body.prepay_plans is not None:
         try:
             merchant.prepay_plans = _validate_prepay_plans(body.prepay_plans)

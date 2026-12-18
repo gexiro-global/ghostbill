@@ -1,18 +1,18 @@
 """
-Payment business logic — match, record, confirm, sum, reorg.
+Payment business logic - match, record, confirm, sum, reorg.
 
 Responsibilities:
-    - Match incoming TX to invoices via subaddr_index.minor → invoice_addresses.address_index
+    - Match incoming TX to invoices via subaddr_index.minor -> invoice_addresses.address_index
     - Record new payments (status=detected)
-    - Update confirmations (detected → confirmed at threshold)
-    - Handle reorgs (TX disappears → payment orphaned, invoice recalculated)
+    - Update confirmations (detected -> confirmed at threshold)
+    - Handle reorgs (TX disappears -> payment orphaned, invoice recalculated)
     - Sum cumulative payments per invoice and trigger status transitions
     - Dust filtering (ignore below DUST_THRESHOLD_ATOMIC)
-    - Phase 5A: subscription payment hook (invoice.paid → subscription recovery)
+    - Subscription payment hook (invoice.paid -> subscription recovery)
 
 CRITICAL:
     - amount_atomic (BIGINT, piconero) = source of truth
-    - Idempotent: duplicate txid → update confirmations only
+    - Idempotent: duplicate txid -> update confirmations only
     - Invoice transitions delegated to invoice_service.update_status()
     - Multiple payments per invoice: SUM amount_atomic for cumulative total
 """
@@ -64,7 +64,7 @@ class PaymentNotFoundError(PaymentError):
 
 
 class PaymentService:
-    """Payment business logic — stateless, operates on provided DB session."""
+    """Payment business logic - stateless, operates on provided DB session."""
 
     async def find_invoice_by_subaddress_index(
         self,
@@ -214,7 +214,7 @@ class PaymentService:
         # 2. Find invoice by subaddress index
         invoice = await self.find_invoice_by_subaddress_index(db, account_index, address_index)
         if invoice is None:
-            # Unknown subaddress — not our invoice (index 0 = primary address, etc.)
+            # Unknown subaddress - not our invoice (index 0 = primary address, etc.)
             return None
 
         # 3. Check for existing payment (idempotent)
@@ -239,7 +239,7 @@ class PaymentService:
             is_mempool=is_mempool,
         )
 
-        # 5. Recalculate invoice status unless cancelled (DEC-01 exception path).
+        # 5. Recalculate invoice status unless cancelled (exception path).
         if invoice.status != InvoiceStatus.cancelled:
             await self._recalculate_invoice_status(db, invoice)
 
@@ -337,7 +337,7 @@ class PaymentService:
             payment.block_height = block_height
             changed = True
 
-        # Check threshold transition: detected → confirmed
+        # Check threshold transition: detected -> confirmed
         if payment.status == PaymentStatus.detected and confirmations >= CONFIRMATION_THRESHOLD:
             payment.status = PaymentStatus.confirmed
             payment.confirmed_at = datetime.now(timezone.utc)
@@ -382,12 +382,12 @@ class PaymentService:
             - Sum confirmed payments only
             - Compare cumulative total to invoice.amount_atomic
             - Determine new status:
-                confirmed total > amount → overpaid
-                confirmed total >= amount → paid
-                0 < confirmed total < amount → partially_paid
-                confirmed total == 0 → pending
-                expired + confirmed total >= amount → late_paid
-                expired + confirmed total < amount → expired
+                confirmed total > amount -> overpaid
+                confirmed total >= amount -> paid
+                0 < confirmed total < amount -> partially_paid
+                confirmed total == 0 -> pending
+                expired + confirmed total >= amount -> late_paid
+                expired + confirmed total < amount -> expired
             - Delegate transition to invoice_service.update_status()
 
         Returns:
@@ -396,7 +396,7 @@ class PaymentService:
         # Refresh invoice to get latest status
         await db.refresh(invoice)
 
-        # Cancelled invoices never settle automatically (DEC-01).
+        # Cancelled invoices never settle automatically.
         if invoice.status == InvoiceStatus.cancelled:
             return invoice.status
 
@@ -444,7 +444,7 @@ class PaymentService:
                 await invoice_service.update_status(db, invoice, InvoiceStatus.paid, details=details)
                 await invoice_service.update_status(db, invoice, InvoiceStatus.overpaid, details=details)
 
-        # === Phase 5A: Subscription payment hook ===
+        # Subscription payment hook
         # If invoice newly transitioned to a paid state, notify subscription service.
         paid_statuses = {
             InvoiceStatus.paid,
@@ -472,10 +472,9 @@ class PaymentService:
                         details={"error": str(exc), "invoice_status": invoice.status.value},
                     )
                     db.add(audit_entry)
-                    # Don't await commit here — it will be committed with the parent transaction
+                    # Don't await commit here - it will be committed with the parent transaction
                 except Exception:
                     logger.error("Failed to write audit log for subscription hook failure on invoice %s", invoice.id)
-        # === END Phase 5A ===
 
         return invoice.status
 

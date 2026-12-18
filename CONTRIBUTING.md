@@ -1,135 +1,77 @@
 # Contributing to GhostBill
 
-Thank you for your interest in contributing to GhostBill. This document covers the process for submitting changes, code style expectations, and how to report security issues.
+Thank you for contributing to GhostBill. This guide covers local setup, code standards, pull request workflow, and security disclosure rules.
 
 ---
 
 ## Getting Started
 
-1. Fork the repository
+1. Fork `https://github.com/gexiro-global/ghostbill`
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/ghostbill.git`
-3. Create a branch: `git checkout -b feature/your-feature-name`
-4. Set up the development environment (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
-5. Make your changes
-6. Run tests: `python3 -m pytest tests/ -v`
-7. Submit a pull request
+3. Create a feature branch: `git checkout -b feature/your-feature-name`
+4. Verify the clean baseline test stack before making changes:
+
+```bash
+cp .env.test.example .env.test
+./scripts/ci-test.sh
+```
 
 ---
 
-## Development Setup
+## Verification & Quality Gates
+
+CI enforces all of the following checks on every pull request:
 
 ```bash
-cp .env.example .env
-# Fill in .env with test values
-docker compose up -d postgres redis
-docker compose run --rm backend alembic upgrade head
-docker compose up -d
+# Backend and CLI lint, formatting, and Unicode hygiene (RUF001-003)
+ruff check --config backend/pyproject.toml backend/app/ cli/
+ruff format --check --config backend/pyproject.toml backend/app/ cli/
+
+# Python SDK lint, formatting, and tests
+ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+PYTHONPATH=ghostbill-python/src pytest ghostbill-python/tests -v
+
+# Static security check
+bandit -q -ll -r backend/app cli ghostbill-python/src
+
+# Full Docker build, empty-DB migration, and service-level suite
+./scripts/ci-test.sh
 ```
-
-Run the test suite before submitting:
-
-```bash
-python3 -m pytest tests/ -v --tb=short
-```
-
-All 60 tests must pass.
 
 ---
 
 ## Code Style
 
-**Python (Backend):**
-- Python 3.10+
-- Follow PEP 8
-- Type hints on all function signatures
-- Docstrings on public functions and classes
-- Async/await for all I/O operations
-- Variable and function names in English
-- Comments in English
-
-**TypeScript (Frontend):**
-- Next.js 15 conventions
-- Tailwind CSS for styling (no custom CSS files)
-- Functional components with hooks
-- TypeScript strict mode
-
-**General:**
-- No secrets in code — use `.env`
-- No `print()` for debugging — use structured logging
-- No `sed` or in-place file edits in scripts — generate complete files
-- All amounts in atomic units (piconero) internally
+**Python (Backend, CLI, SDK):**
+- Python `3.12+` for backend (`3.10+` for `ghostbill-python` SDK)
+- Type hints on public function signatures and concise docstrings on modules/classes/public functions
+- `async`/`await` for I/O in backend services and routes
+- Represent all Monero amounts internally in atomic units (piconero integers)
+- Keep code ASCII-clean (`RUF001-003` enabled) and avoid `print()` debugging in server code (use structured logging)
+- Never commit secrets, wallet files, or `.env` files
 
 ---
 
 ## Pull Request Process
 
-1. **One feature per PR.** Keep changes focused and reviewable.
-2. **Write tests.** New features need tests. Bug fixes need regression tests.
-3. **Update documentation.** If your change affects the API, update `docs/API.md`.
-4. **Pass CI.** All tests must pass, no linting errors.
-5. **Describe your changes.** PR description should explain what and why.
+1. Keep one focused feature or fix per PR.
+2. Add or update tests covering the changed behavior.
+3. Update `docs/API.md` or `docs/WEBHOOKS.md` if endpoints, payloads, or event types change.
+4. Confirm all CI gates pass cleanly.
 
-**PR title format:** `[area] Short description`
-
-Examples:
-- `[backend] Add invoice expiry grace period`
-- `[frontend] Fix webhook log pagination`
-- `[docs] Update wallet-rpc setup instructions`
-
----
-
-## Commit Messages
-
-Use clear, descriptive commit messages:
-
-```
-Add mempool detection retry on RPC timeout
-
-wallet-rpc occasionally returns timeout on get_transfers.
-Added 3-retry loop with 2s backoff before marking detection
-cycle as failed. Prevents false payment.orphaned events
-during temporary RPC hiccups.
-```
+**PR title convention:** `[area] Short imperative summary` (e.g. `[backend] Add invoice expiry grace check`, `[sdk] Expose invoice list pagination`, `[docs] Clarify wallet-rpc bind configuration`).
 
 ---
 
 ## Reporting Security Issues
 
-**Do NOT open a public issue for security vulnerabilities.**
+Do **not** open a public GitHub issue for security vulnerabilities.
 
-Report via the official GhostBill website (https://ghostbill.org) with:
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-
-See [docs/SECURITY.md](docs/SECURITY.md#responsible-disclosure) for our full disclosure policy.
-
----
-
-## What We're Looking For
-
-**High priority:**
-- Bug fixes in payment detection or invoice state machine
-- Security improvements
-- Test coverage improvements
-- Documentation improvements
-
-**Welcome contributions:**
-- Plugin integrations (WooCommerce, WHMCS, etc.)
-- Additional webhook verification examples (Go, Rust, PHP)
-- Localization
-- Performance optimizations
-
-**Please discuss first:**
-- New API endpoints
-- Database schema changes
-- Changes to the invoice state machine
-- New dependencies
-
-Open an issue to discuss before starting work on significant changes.
+Follow the coordinated disclosure instructions in [SECURITY.md](SECURITY.md) or visit [https://ghostbill.org/security](https://ghostbill.org/security).
 
 ---
 
 ## License
 
-By contributing to GhostBill, you agree that your contributions will be licensed under the [AGPL-3.0 License](LICENSE).
+By contributing to GhostBill, you agree that contributions to the core repository are licensed under [AGPL-3.0](LICENSE) (and contributions under `ghostbill-python/` under [Apache-2.0](ghostbill-python/LICENSE)).

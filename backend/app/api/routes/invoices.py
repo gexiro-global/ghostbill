@@ -1,9 +1,9 @@
 """Invoice API routes.
 
-POST /v1/invoices              — Create new invoice (auth required)
-GET  /v1/invoices              — List invoices with cursor pagination (auth required)
-GET  /v1/invoices/{id}         — Get single invoice with payments (auth required)
-POST /v1/invoices/{id}/cancel  — Cancel pending invoice (auth required)
+POST /v1/invoices              - Create new invoice (auth required)
+GET  /v1/invoices              - List invoices with cursor pagination (auth required)
+GET  /v1/invoices/{id}         - Get single invoice with payments (auth required)
+POST /v1/invoices/{id}/cancel  - Cancel pending invoice (auth required)
 """
 
 import json
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
 
-# ─── Helpers ───────────────────────────────────────────────────────────
+# Helpers
 
 
 def _invoice_to_response(invoice) -> InvoiceResponse:
@@ -133,7 +133,7 @@ async def _get_fiat_rate(redis: Redis) -> Decimal | None:
         return None
 
 
-# ─── Routes ────────────────────────────────────────────────────────────
+# Routes
 
 
 @router.post(

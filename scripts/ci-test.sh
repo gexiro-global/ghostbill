@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# GhostBill — Local CI Test Runner
+# GhostBill - Local CI Test Runner
 # =============================================================================
 # Mirrors the GitHub Actions pipeline for local verification.
 # Run from repo root: ./scripts/ci-test.sh
-#
-# Prerequisites: docker, docker compose, pip install ruff
 # =============================================================================
 set -euo pipefail
 
@@ -26,51 +24,54 @@ echo "=== GhostBill CI Test Runner ==="
 echo "Started: $(date)"
 echo ""
 
-# --- Step 1: Environment ---
 echo "=== Step 1: Environment ==="
 if [ ! -f .env.test ]; then
     cp .env.test.example .env.test
     echo "Created .env.test from .env.test.example"
 fi
 
-# --- Step 2: Lint ---
 echo ""
-echo "=== Step 2: Lint (ruff check) ==="
+echo "=== Step 2: Lint & Format ==="
 if command -v ruff &>/dev/null; then
-    ruff check --config backend/pyproject.toml backend/app/
-    echo "ruff check: PASSED"
+    ruff check --config backend/pyproject.toml backend/app/ cli/
+    ruff format --check --config backend/pyproject.toml backend/app/ cli/
+    ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+    ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
+    echo "ruff check + format: PASSED"
 else
-    echo "WARNING: ruff not installed, skipping lint"
+    echo "WARNING: ruff not installed, skipping lint/format"
 fi
 
-# --- Step 3: Format ---
 echo ""
-echo "=== Step 3: Format (ruff format --check) ==="
-if command -v ruff &>/dev/null; then
-    ruff format --check --config backend/pyproject.toml backend/app/
-    echo "ruff format: PASSED"
+echo "=== Step 3: Bandit Security Scan ==="
+if command -v bandit &>/dev/null; then
+    bandit -q -ll -r backend/app cli ghostbill-python/src
+    echo "bandit: PASSED"
 else
-    echo "WARNING: ruff not installed, skipping format check"
+    echo "WARNING: bandit not installed, skipping static security scan"
 fi
 
-# --- Step 4: Build ---
 echo ""
-echo "=== Step 4: Build containers ==="
+echo "=== Step 4: Python SDK Tests ==="
+if python3 -m pytest --version &>/dev/null; then
+    PYTHONPATH="$ROOT_DIR/ghostbill-python/src" python3 -m pytest ghostbill-python/tests -v --tb=short || PASSED=false
+else
+    echo "WARNING: pytest not installed on host, skipping SDK tests"
+fi
+
+echo ""
+echo "=== Step 5: Build containers ==="
 $COMPOSE build --no-cache backend
 echo "Build: PASSED"
 
-# --- Step 5: Start infrastructure ---
 echo ""
-echo "=== Step 5: Start PostgreSQL + Redis ==="
+echo "=== Step 6: Start PostgreSQL + Redis ==="
 $COMPOSE up -d postgres redis
-echo "Waiting for healthy..."
 sleep 5
 
-# --- Step 6: Start backend (runs alembic upgrade head via command) ---
 echo ""
-echo "=== Step 6: Start backend + migrate ==="
+echo "=== Step 7: Start backend + migrate ==="
 $COMPOSE up -d backend
-echo "Waiting for backend healthy..."
 for i in $(seq 1 30); do
     if $COMPOSE exec backend curl -sf http://localhost:8000/health >/dev/null 2>&1; then
         echo "Backend healthy after ${i}s"
@@ -84,24 +85,10 @@ for i in $(seq 1 30); do
     sleep 1
 done
 
-# --- Step 8: Test ---
 echo ""
-echo "=== Step 8: pytest ==="
-# CI TEST SCOPE: wave5 only.
-# wave5 tests are service-level tests designed for CI (use app DB URL).
-# Other test directories are excluded for specific reasons:
-# - Root-level (e2e_simulated, edge_cases, etc.): manual integration tests
-#   using cached merchants and host port mappings (127.0.0.1:5445).
-# - wave1: asyncpg direct connections to host port 5445.
-# - wave2, wave3a, wave3b, wave4: static analysis tests using
-#   Path("backend/app/...") relative paths that don't resolve in Docker.
-# TODO: refactor wave1-4 tests to use app DB URL / __file__ base paths
-# so they can run in CI.
-$COMPOSE exec backend python3 -m pytest \
-    tests/wave5 \
-    -v --tb=short || PASSED=false
+echo "=== Step 8: Service-level pytest ==="
+$COMPOSE exec backend python3 -m pytest tests/wave5 -v --tb=short || PASSED=false
 
-# --- Result ---
 echo ""
 echo "=== CI Complete ==="
 echo "Finished: $(date)"

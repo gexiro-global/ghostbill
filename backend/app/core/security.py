@@ -17,7 +17,7 @@ import bcrypt
 
 logger = logging.getLogger(__name__)
 
-# ─── Constants ───────────────────────────────────────────────────────────────
+# Constants
 
 API_KEY_PREFIX_LIVE = "gb_live_"
 API_KEY_PREFIX_TEST = "gb_test_"
@@ -26,7 +26,7 @@ BCRYPT_ROUNDS = 12
 WEBHOOK_SECRET_LENGTH = 64  # 64 hex chars
 
 
-# ─── API Key Generation ─────────────────────────────────────────────────────
+# API Key Generation
 
 
 def generate_api_key(environment: str = "live") -> str:
@@ -49,7 +49,7 @@ def generate_api_key(environment: str = "live") -> str:
     return f"{prefix}{random_hex}"
 
 
-# ─── Bcrypt Hash / Verify ───────────────────────────────────────────────────
+# Bcrypt Hash / Verify
 
 
 def hash_api_key(plain_key: str) -> str:
@@ -93,7 +93,7 @@ def verify_api_key(plain_key: str, hashed_key: str) -> bool:
         return False
 
 
-# ─── HMAC-SHA256 (Webhooks) ─────────────────────────────────────────────────
+# HMAC-SHA256 (Webhooks)
 
 
 def hmac_sign(
@@ -148,7 +148,7 @@ def hmac_verify(
     return hmac.compare_digest(expected, received)
 
 
-# ─── Webhook Secret ─────────────────────────────────────────────────────────
+# Webhook Secret
 
 
 def generate_webhook_secret() -> str:
@@ -160,7 +160,7 @@ def generate_webhook_secret() -> str:
     return secrets.token_hex(WEBHOOK_SECRET_LENGTH // 2)
 
 
-# ─── Bearer Token Parsing ───────────────────────────────────────────────────
+# Bearer Token Parsing
 
 
 def parse_bearer_token(authorization: str | None) -> str | None:

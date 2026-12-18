@@ -1,11 +1,11 @@
-"""Webhook API routes — delivery log, manual retry, Dead Letter Queue.
+"""Webhook API routes - delivery log, manual retry, Dead Letter Queue.
 
 Endpoints:
-    GET  /v1/webhooks                         — list deliveries (cursor)
-    GET  /v1/webhooks/{id}                    — single delivery details
-    POST /v1/webhooks/{id}/retry              — retry a failed delivery
-    GET  /v1/webhooks/dead-letters            — list DLQ entries (Phase 6B)
-    POST /v1/webhooks/dead-letters/{id}/retry — retry DLQ entry (Phase 6B)
+    GET  /v1/webhooks                         - list deliveries (cursor)
+    GET  /v1/webhooks/{id}                    - single delivery details
+    POST /v1/webhooks/{id}/retry              - retry a failed delivery
+    GET  /v1/webhooks/dead-letters            - list DLQ entries
+    POST /v1/webhooks/dead-letters/{id}/retry - retry DLQ entry
 
 All endpoints require Bearer auth (merchant scope).
 """
@@ -37,7 +37,7 @@ from app.utils.pagination import paginate_cursor, validate_cursor_params
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
-# ─── Schemas ──────────────────────────────────────────────────────────
+# Schemas
 
 
 class WebhookDeliveryResponse(BaseModel):
@@ -91,7 +91,7 @@ class DLQRetryResponse(BaseModel):
     message: str
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────
+# Helpers
 
 
 def _truncate_payload(payload: dict[str, Any], limit: int = 200) -> tuple[dict[str, Any], bool]:
@@ -142,7 +142,7 @@ def _dlq_to_response(entry: WebhookDeadLetter, truncate: bool = False) -> DLQEnt
     )
 
 
-# ─── DLQ routes (must be BEFORE /{delivery_id} to avoid path collision) ───
+# DLQ routes (must be BEFORE /{delivery_id} to avoid path collision)
 
 
 @router.get("/dead-letters", response_model=DLQCursorResponse)
@@ -217,7 +217,7 @@ async def retry_dead_letter(
     )
 
 
-# ─── Delivery routes ──────────────────────────────────────────────────
+# Delivery routes
 
 
 @router.get("", response_model=WebhookCursorResponse)

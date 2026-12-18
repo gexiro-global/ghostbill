@@ -1,9 +1,9 @@
 """
-Webhook worker — background task processing pending deliveries.
+Webhook worker - background task processing pending deliveries.
 
 Runs every 10 seconds:
     1. Fetch pending deliveries where next_retry_at <= NOW()
-    2. For each: load merchant → attempt delivery → update result
+    2. For each: load merchant -> attempt delivery -> update result
     3. Handles graceful shutdown via CancelledError
 
 CRITICAL:
@@ -25,14 +25,14 @@ from app.tasks.detection_helpers import acquire_task_lease
 
 logger = logging.getLogger(__name__)
 
-# ─── Constants ───────────────────────────────────────────────────────────────
+# Constants
 
 WORKER_INTERVAL: int = 10  # seconds between cycles
 BATCH_SIZE: int = 50  # max deliveries per cycle
 LEASE_TTL_SECONDS: int = WORKER_INTERVAL * 2
 
 
-# ─── Background Task ────────────────────────────────────────────────────────
+# Background Task
 
 
 async def webhook_worker_loop() -> None:

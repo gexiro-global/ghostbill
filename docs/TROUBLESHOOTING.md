@@ -1,6 +1,6 @@
 # GhostBill Troubleshooting Guide
 
-**Version:** v1.3-rc3
+**Version:** v1.3-rc4
 **Audience:** merchants integrating GhostBill, and operators self-hosting an instance.
 **Scope:** diagnosing common issues and safely recovering. For sensitive disclosures (security bugs that should not be public) follow [`SECURITY.md`](./SECURITY.md) instead of this guide.
 
@@ -39,9 +39,9 @@ Before diving deep, run through this list. It eliminates the most common causes 
 1. **Is the app reachable?** `curl -s https://your-ghostbill.example/health` returns JSON with `status: "healthy"`.
 2. **Is the API auth valid?** A simple authenticated `GET /v1/merchants/me` returns `200` with your merchant data.
 3. **Is the Monero daemon synced?** `/health` `detection.blocks_behind` is `0` or close to it.
-4. **Is wallet-rpc internal-only?** It must be reachable from the backend container but **never** from the public internet (see § 5).
+4. **Is wallet-rpc internal-only?** It must be reachable from the backend container but **never** from the public internet (see Section 5).
 5. **Are webhooks reaching your endpoint?** `GET /v1/webhooks` shows recent deliveries; non-2xx attempts mean a problem on the merchant side or wrong URL.
-6. **What is the invoice status?** Read it via `GET /v1/invoices/{id}` and cross-check against § 4.
+6. **What is the invoice status?** Read it via `GET /v1/invoices/{id}` and cross-check against Section 4.
 7. **Are logs safe to share?** Redact `Authorization`, `X-GhostBill-Signature`, wallet addresses, customer email, and IDs before posting anywhere.
 
 If any check fails, jump to the matching section below.
@@ -62,14 +62,14 @@ curl -s https://your-ghostbill.example/health | jq .
 
 Expected fields:
 
-* `status` — `"healthy"` when the app started successfully.
-* `app` — application name.
-* `version` — e.g. `"1.3-rc3"`. Mismatch between this and the version you deployed often indicates a stale container or a missing env var.
-* `detection.last_scanned_height` — last block GhostBill scanned.
-* `detection.last_sweep_at` — ISO timestamp of the last detection sweep.
-* `detection.blocks_behind` — difference between daemon height and last scanned. Should be `0` in steady state.
+* `status` - `"healthy"` when the app started successfully.
+* `app` - application name.
+* `version` - e.g. `"1.3-rc4"`. Mismatch between this and the version you deployed often indicates a stale container or a missing env var.
+* `detection.last_scanned_height` - last block GhostBill scanned.
+* `detection.last_sweep_at` - ISO timestamp of the last detection sweep.
+* `detection.blocks_behind` - difference between daemon height and last scanned. Should be `0` in steady state.
 
-If `blocks_behind` is large and growing, see § 5.
+If `blocks_behind` is large and growing, see Section 5.
 
 ### 2.2. Operator `/v1/admin/health`
 
@@ -105,10 +105,10 @@ Do not paste raw logs into public issues. Redact addresses, headers, customer da
 
 ### Symptoms
 
-* `401 Unauthorized` with `"Invalid API key."` — the key prefix exists but the bcrypt check failed, the key is unknown, or it was rotated.
-* `401 Unauthorized` with `"Missing or malformed Authorization header. Expected: Bearer <token>"` — your client didn't send the right header.
-* `401 Unauthorized` with `"Merchant account is inactive."` — the merchant was disabled by the instance operator.
-* `429 Too Many Requests` with `"error": "rate_limit_exceeded"` or `"merchant_rate_limit_exceeded"` — too many requests per IP or per merchant.
+* `401 Unauthorized` with `"Invalid API key."` - the key prefix exists but the bcrypt check failed, the key is unknown, or it was rotated.
+* `401 Unauthorized` with `"Missing or malformed Authorization header. Expected: Bearer <token>"` - your client didn't send the right header.
+* `401 Unauthorized` with `"Merchant account is inactive."` - the merchant was disabled by the instance operator.
+* `429 Too Many Requests` with `"error": "rate_limit_exceeded"` or `"merchant_rate_limit_exceeded"` - too many requests per IP or per merchant.
 
 ### Checks
 
@@ -141,9 +141,9 @@ The authoritative state machines are in `backend/app/db/models.py`.
 
 | Status | What it means | Common reason if unexpected |
 |---|---|---|
-| `pending` | No payment yet | Customer hasn't paid; or detection is behind (§ 5) |
+| `pending` | No payment yet | Customer hasn't paid; or detection is behind (Section 5) |
 | `partially_paid` | Some XMR received, less than `amount_atomic` | Customer rounded down, or sent in multiple transactions |
-| `paid` | Full amount received and confirmed | — |
+| `paid` | Full amount received and confirmed | - |
 | `overpaid` | Customer sent more than required | Customer mistake; consider refund per your policy |
 | `late_paid` | Paid after `expires_at` | Customer paid after expiry; your policy decides whether to fulfill |
 | `expired` | Past `expires_at`, not fully paid | Customer abandoned, or detection delay caused late payment to land as `late_paid` instead |
@@ -159,7 +159,7 @@ The authoritative state machines are in `backend/app/db/models.py`.
 
 ### Common problems
 
-**“Invoice not found”**
+**"Invoice not found"**
 
 * Wrong environment: a `gb_test_` key cannot read `gb_live_` invoices.
 * Wrong ID: invoice IDs are UUIDs; copy/paste truncation breaks lookups.
@@ -167,7 +167,7 @@ The authoritative state machines are in `backend/app/db/models.py`.
 
 **Invoice stays `pending` even though the customer paid**
 
-1. Check `/health` `detection.blocks_behind`. If non-zero and growing, see § 5.
+1. Check `/health` `detection.blocks_behind`. If non-zero and growing, see Section 5.
 2. Check the wallet address used. The customer must pay the **subaddress** returned in the invoice (`address` field), not the merchant primary address.
 3. Check the amount. Payments below `DUST_THRESHOLD_ATOMIC` (default `100000000` piconero = `0.0001 XMR`) are ignored.
 4. Read `GET /v1/invoices/{id}` and inspect the embedded `payments[]`. If a `detected` payment exists, just wait for confirmations.
@@ -175,7 +175,7 @@ The authoritative state machines are in `backend/app/db/models.py`.
 **Customer paid, invoice is `partially_paid`**
 
 * Customer paid less than `amount_atomic`. They may need to send the remainder to the same subaddress.
-* Some wallets deduct fees from the sent amount. The customer must select “subtract fees from amount” carefully or send slightly more.
+* Some wallets deduct fees from the sent amount. The customer must select "subtract fees from amount" carefully or send slightly more.
 
 **`payment.detected` arrived but `payment.confirmed` never did**
 
@@ -214,9 +214,9 @@ docker compose logs --tail 200 walletrpc | grep -Ei 'daemon|connect|listening|he
 
 Look for:
 
-* `no connection to daemon` — wallet-rpc cannot reach monerod. Verify the monerod port and bind address.
-* `Refresh done, blocks received` — healthy operation.
-* `permits inbound unencrypted external connections` warnings without `--confirm-external-bind` — wallet-rpc refused to start.
+* `no connection to daemon` - wallet-rpc cannot reach monerod. Verify the monerod port and bind address.
+* `Refresh done, blocks received` - healthy operation.
+* `permits inbound unencrypted external connections` warnings without `--confirm-external-bind` - wallet-rpc refused to start.
 
 ### Wallet-rpc must be private
 
@@ -291,7 +291,7 @@ Look for `response_status`, `attempt_count`, and `next_retry_at`.
 * Signature header: `X-GhostBill-Signature` (HMAC-SHA256 hex).
 * Signature version header: `X-GhostBill-Signature-Version: v2` includes a timestamp + delivery_id binding.
 * The signed payload is `<timestamp>.<delivery_id>.<raw_body_bytes>`. See [`WEBHOOKS.md`](./WEBHOOKS.md) for Python/Node verification helpers.
-* Always verify against the **raw body** received — not a re-serialized JSON, which may reorder keys or change whitespace.
+* Always verify against the **raw body** received - not a re-serialized JSON, which may reorder keys or change whitespace.
 * Use `hmac.compare_digest` (or your language's constant-time equivalent), not `==`.
 * Compare lowercase hex on both sides.
 
@@ -302,7 +302,7 @@ Duplicates are expected during retries. Deduplicate on `X-GhostBill-Delivery-Id`
 ### Retry behavior and DLQ
 
 * Max attempts: `7`.
-* Delays follow `RETRY_DELAYS` in `backend/app/services/webhook_payloads.py` (roughly 1 min → 1 day with jitter).
+* Delays follow `RETRY_DELAYS` in `backend/app/services/webhook_payloads.py` (roughly 1 min -> 1 day with jitter).
 * Delivery timeout: `10` seconds. Endpoints that take longer count as failures.
 * After all retries fail, the delivery moves to the dead-letter queue.
 
@@ -364,7 +364,7 @@ GhostBill expects a `2xx` response within 10 seconds. Any other response is trea
 
 **Webhook events for subscription missing**
 
-* See § 6. Same delivery log applies to all event types.
+* See Section 6. Same delivery log applies to all event types.
 
 ---
 
@@ -486,7 +486,7 @@ Never paste any of the following into issues, chat rooms, screenshots, or commit
 * Customer PII (emails, addresses)
 * Screenshots showing admin panels, secrets, or session tokens
 
-GhostBill maintainers will **never** ask you for any of these. See § 12 and [`SECURITY.md`](./SECURITY.md) for the right channel.
+GhostBill maintainers will **never** ask you for any of these. See Section 12 and [`SECURITY.md`](./SECURITY.md) for the right channel.
 
 ---
 

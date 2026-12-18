@@ -1,19 +1,19 @@
 """
-Invoice business logic — create, cancel, get, list, state machine.
+Invoice business logic - create, cancel, get, list, state machine.
 
 State machine (7 statuses):
-    pending → paid, partially_paid, expired, cancelled
-    partially_paid → paid, overpaid, pending
-    expired → late_paid
-    paid → overpaid, partially_paid, pending
-    overpaid → paid, partially_paid, pending
-    late_paid → expired
-    cancelled → (terminal, no transitions)
+    pending -> paid, partially_paid, expired, cancelled
+    partially_paid -> paid, overpaid, pending
+    expired -> late_paid
+    paid -> overpaid, partially_paid, pending
+    overpaid -> paid, partially_paid, pending
+    late_paid -> expired
+    cancelled -> (terminal, no transitions)
 
 CRITICAL:
     - amount_atomic (BIGINT, piconero) = source of truth
     - fiat_rate snapshot at creation time
-    - wallet-rpc may be unavailable (monerod syncing) → graceful error
+    - wallet-rpc may be unavailable (monerod syncing) -> graceful error
     - Cancel: only pending invoices with zero payments
 """
 
@@ -76,7 +76,7 @@ VALID_TRANSITIONS: dict[InvoiceStatus, list[InvoiceStatus]] = {
     InvoiceStatus.late_paid: [
         InvoiceStatus.expired,
     ],
-    # Truly terminal state — cancelled invoices never settle automatically.
+    # Truly terminal state - cancelled invoices never settle automatically.
     InvoiceStatus.cancelled: [],
 }
 
@@ -116,7 +116,7 @@ class WalletUnavailableError(InvoiceError):
 
 
 class InvoiceService:
-    """Invoice business logic — stateless, operates on provided DB session."""
+    """Invoice business logic - stateless, operates on provided DB session."""
 
     @staticmethod
     def _parse_amount_xmr(raw: str | float | Decimal) -> Decimal:
@@ -172,7 +172,7 @@ class InvoiceService:
             merchant: Authenticated merchant object.
             amount_xmr_raw: XMR amount (string recommended for precision).
             description: Optional invoice description.
-            expires_in: Seconds until expiry (600–86400, default 3600).
+            expires_in: Seconds until expiry (600-86400, default 3600).
             metadata: Optional merchant-defined JSONB data.
             fiat_rate: Current XMR/fiat rate (from Redis price cache).
             fiat_currency: Fiat currency code (default "USD").
@@ -415,7 +415,7 @@ class InvoiceService:
             return invoice
 
         if not self.can_transition(invoice.status, new_status):
-            raise InvoiceStateError(f"Invalid transition: {invoice.status.value} → {new_status.value}")
+            raise InvoiceStateError(f"Invalid transition: {invoice.status.value} -> {new_status.value}")
 
         old_status = invoice.status
         invoice.status = new_status
@@ -445,7 +445,7 @@ class InvoiceService:
         await db.flush()
 
         logger.info(
-            "Invoice %s status: %s → %s",
+            "Invoice %s status: %s -> %s",
             invoice.id,
             old_status.value,
             new_status.value,

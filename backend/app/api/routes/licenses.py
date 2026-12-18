@@ -1,12 +1,12 @@
-"""License routes — admin CRUD + public verify endpoint.
+"""License routes - admin CRUD + public verify endpoint.
 
 Admin:
-    POST   /v1/admin/licenses          — Create license
-    GET    /v1/admin/licenses          — List licenses
-    DELETE /v1/admin/licenses/{id}     — Deactivate license
+    POST   /v1/admin/licenses          - Create license
+    GET    /v1/admin/licenses          - List licenses
+    DELETE /v1/admin/licenses/{id}     - Deactivate license
 
 Public:
-    GET    /v1/license/verify          — Verify license key (no auth)
+    GET    /v1/license/verify          - Verify license key (no auth)
 """
 
 import logging
@@ -28,13 +28,13 @@ from app.services.license_service import (
 
 logger = logging.getLogger(__name__)
 
-# ── Routers ─────────────────────────────────────────────────────────────────
+# Routers
 
 admin_router = APIRouter(prefix="/admin/licenses", tags=["admin"])
 public_router = APIRouter(prefix="/license", tags=["license"])
 
 
-# ── Schemas ─────────────────────────────────────────────────────────────────
+# Schemas
 
 
 class CreateLicenseRequest(BaseModel):
@@ -57,7 +57,7 @@ class LicenseResponse(BaseModel):
 
 class CreateLicenseResponse(BaseModel):
     license: LicenseResponse
-    key: str  # Plaintext key — shown ONCE
+    key: str  # Plaintext key - shown ONCE
 
 
 class VerifyResponse(BaseModel):
@@ -81,7 +81,7 @@ def _license_to_response(lic) -> LicenseResponse:
     )
 
 
-# ── Admin: Create License ───────────────────────────────────────────────
+# Admin: Create License
 
 
 @admin_router.post("", status_code=status.HTTP_201_CREATED)
@@ -112,7 +112,7 @@ async def create_license_endpoint(
     )
 
 
-# ── Admin: List Licenses ────────────────────────────────────────────────
+# Admin: List Licenses
 
 
 @admin_router.get("")
@@ -125,7 +125,7 @@ async def list_licenses_endpoint(
     return {"licenses": [_license_to_response(lic) for lic in licenses]}
 
 
-# ── Admin: Deactivate License ──────────────────────────────────────────
+# Admin: Deactivate License
 
 
 @admin_router.delete("/{license_id}")
@@ -142,7 +142,7 @@ async def deactivate_license_endpoint(
     return {"deactivated": True, "license": _license_to_response(license_obj)}
 
 
-# ── Public: Verify License ──────────────────────────────────────────────
+# Public: Verify License
 
 
 @public_router.get("/verify")
@@ -150,7 +150,7 @@ async def verify_license_endpoint(
     key: str = Query(..., min_length=10, description="License key (gbl_<tier>_<hex>)"),
     db: AsyncSession = Depends(get_db),
 ) -> VerifyResponse:
-    """Verify a license key. Public endpoint — no auth required.
+    """Verify a license key. Public endpoint - no auth required.
 
     Dashboard calls this on startup to determine feature access.
     """

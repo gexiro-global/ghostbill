@@ -1,19 +1,19 @@
 """Public invoice API routes (no authentication required).
 
-GET /v1/invoices/{id}/public  — Public invoice data for payment page (api_router)
-GET /v1/invoices/{id}/events  — SSE stream for real-time payment updates (api_router)
-GET /pay/{id}                 — Serve pay.html payment page (pay_router)
+GET /v1/invoices/{id}/public  - Public invoice data for payment page (api_router)
+GET /v1/invoices/{id}/events  - SSE stream for real-time payment updates (api_router)
+GET /pay/{id}                 - Serve pay.html payment page (pay_router)
 
 Security:
 - Rate limited via PUBLIC_API tier (300/min per IP)
-- Filtered response — ONLY safe fields exposed
+- Filtered response - ONLY safe fields exposed
 - NEVER exposes: merchant_id, metadata, webhook_url, customer_id,
   subscription_id, fiat_rate, subaddress_index, api_key
 - Security headers: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy
 - UUID validation (404 for invalid format)
 - QR code generated server-side (segno library, SVG output)
 
-Phase 7B: SSE endpoint for real-time payment page updates.
+SSE endpoint for real-time payment page updates.
 """
 
 import asyncio
@@ -127,7 +127,7 @@ async def _get_cached_qr_svg(redis: Redis, invoice: Invoice, monero_uri: str, ad
     return qr_svg
 
 
-# ── Shared data fetcher ─────────────────────────────────────────────────────
+# Shared data fetcher
 
 
 async def _fetch_invoice_public_data(parsed_id: uuid.UUID, redis: Redis | None = None) -> dict | None:
@@ -189,7 +189,7 @@ async def _fetch_invoice_public_data(parsed_id: uuid.UUID, redis: Redis | None =
         return data
 
 
-# ── Public Invoice Data ────────────────────────────────────────────────────
+# Public Invoice Data
 
 
 @api_router.get("/invoices/{invoice_id}/public")
@@ -210,20 +210,20 @@ async def get_public_invoice(invoice_id: str, redis: Redis = Depends(get_redis))
     return response
 
 
-# ── SSE Stream (Phase 7B) ────────────────────────────────────────────────
+# SSE Stream
 
 
 @api_router.get("/invoices/{invoice_id}/events")
 async def invoice_sse(invoice_id: str, redis: Redis = Depends(get_redis)):
     """SSE stream for real-time invoice status updates.
 
-    No authentication — UUID serves as access token (2^128 space).
+    No authentication - UUID serves as access token (2^128 space).
     Polls DB every 3s server-side, pushes only on changes.
     Auto-closes on terminal status or after 30 min.
 
     Events:
-      event: update    — full invoice data (same shape as /public)
-      event: close     — terminal state reached, stream ends
+      event: update    - full invoice data (same shape as /public)
+      event: close     - terminal state reached, stream ends
 
     Client usage:
       const es = new EventSource('/v1/invoices/<id>/events');
@@ -289,7 +289,7 @@ async def invoice_sse(invoice_id: str, redis: Redis = Depends(get_redis)):
     )
 
 
-# ── Serve Payment Page ───────────────────────────────────────────────────
+# Serve Payment Page
 
 
 @pay_router.get("/pay/{invoice_id}", include_in_schema=False)

@@ -1,12 +1,12 @@
 """Rate limiter middleware.
 
 Wraps core/rate_limit.py into Starlette middleware.
-Phase 6C: hybrid IP-based + merchant-based rate limiting.
+Hybrid IP-based and per-merchant rate limiting.
 
 Flow:
 1. Skip exempt paths/IPs
 2. IP-based check (existing: sorted set, 6 tiers)
-3. If authenticated (Bearer gb_*) → merchant-based check (INCR+EXPIRE)
+3. If authenticated (Bearer gb_*) -> merchant-based check (INCR+EXPIRE)
 4. Merchant headers override IP headers in response
 """
 
@@ -36,7 +36,7 @@ EXEMPT_IPS = {"127.0.0.1", "::1", "172.17.0.1", "172.23.0.1"}
 # Proxies allowed to supply X-Forwarded-For. Direct clients are never trusted.
 TRUSTED_PROXIES = {"127.0.0.1", "::1", "172.17.0.1", "172.18.0.1", "172.19.0.1", "172.23.0.1"}
 
-# Public API paths — higher rate limit, no auth required
+# Public API paths - higher rate limit, no auth required
 PUBLIC_API_PATTERN = re.compile(
     r"^/v1/invoices/[0-9a-f\-]{36}/public$|^/v1/invoices/[0-9a-f\-]{36}/events$|^/pay/[0-9a-f\-]{36}$",
     re.IGNORECASE,
@@ -80,7 +80,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         if redis is None:
             return await call_next(request)
 
-        # ── Layer 1: IP-based rate limit ──────────────────────────
+        # Layer 1: IP-based rate limit
         limiter = self._get_limiter(redis)
         identifier, tier = self._resolve_rate_context(request)
         ip_result = await limiter.check(identifier, tier)
@@ -96,7 +96,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
                 headers=ip_result.headers(),
             )
 
-        # ── Layer 2: Merchant-based rate limit (Phase 6C) ──────────
+        # Layer 2: Merchant-based rate limit
         response_headers = ip_result.headers()
         # If Bearer auth present, check merchant limit before route execution.
         auth_header = request.headers.get("authorization", "")

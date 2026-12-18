@@ -1,14 +1,14 @@
 """Subscription API routes.
 
-POST   /v1/subscriptions              — Create
-GET    /v1/subscriptions              — List (cursor pagination)
-GET    /v1/subscriptions/{id}         — Detail + payments
-PATCH  /v1/subscriptions/{id}         — Update (pending changes) [Phase 6A]
-POST   /v1/subscriptions/{id}/pause   — Pause
-POST   /v1/subscriptions/{id}/resume  — Resume
-POST   /v1/subscriptions/{id}/cancel  — Cancel
-GET    /v1/subscriptions/{id}/renewal-log — Renewal event log [Phase 6C]
-POST   /v1/subscriptions/{id}/prepay  — Pre-pay N periods [Phase 8B]
+POST   /v1/subscriptions              - Create
+GET    /v1/subscriptions              - List (cursor pagination)
+GET    /v1/subscriptions/{id}         - Detail + payments
+PATCH  /v1/subscriptions/{id}         - Update (pending changes)
+POST   /v1/subscriptions/{id}/pause   - Pause
+POST   /v1/subscriptions/{id}/resume  - Resume
+POST   /v1/subscriptions/{id}/cancel  - Cancel
+GET    /v1/subscriptions/{id}/renewal-log - Renewal event log
+POST   /v1/subscriptions/{id}/prepay  - Pre-pay N periods
 """
 
 import logging
@@ -54,7 +54,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# Helpers
 
 
 def _build_pending_changes(sub):
@@ -119,7 +119,7 @@ def _parse_start_at(raw: str | None) -> datetime | None:
         raise HTTPException(status_code=400, detail=f"Invalid start_at: {raw!r}")
 
 
-# ── Phase 6C: Renewal Log Schemas ────────────────────────────────────────
+# Renewal Log Schemas
 
 
 class RenewalEventResponse(BaseModel):
@@ -136,7 +136,7 @@ class RenewalLogCursorResponse(BaseModel):
     has_more: bool
 
 
-# ── Routes ────────────────────────────────────────────────────────────────────
+# Routes
 
 
 @router.post("", response_model=SubscriptionDetailResponse, status_code=201)
@@ -241,7 +241,7 @@ async def get_renewal_log(
     starting_after: uuid.UUID | None = Query(default=None),
     ending_before: uuid.UUID | None = Query(default=None),
 ):
-    """Phase 6C: Get renewal event log for a subscription (cursor paginated)."""
+    """Get renewal event log for a subscription (cursor paginated)."""
     validate_cursor_params(starting_after, ending_before)
 
     sub_stmt = select(Subscription).where(
@@ -378,7 +378,7 @@ async def prepay_subscription(
     merchant: Merchant = Depends(get_current_merchant),
     db: AsyncSession = Depends(get_db),
 ):
-    """Phase 8B: Pre-pay N periods with optional discount."""
+    """Pre-pay N periods with optional discount."""
     try:
         invoice = await create_prepay_invoice(
             db=db,

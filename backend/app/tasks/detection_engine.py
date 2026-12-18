@@ -1,19 +1,18 @@
-"""Payment Detection Engine — background task polling wallet-rpc.
+"""Payment Detection Engine - background task polling wallet-rpc.
 
 Two modes:
     1. Regular scan (every 30s): poll get_transfers from last_scanned_height
     2. Deep scan (every 1h): scan last 100 blocks (catch edge cases)
 
-Phase 6C changes:
-    - Reorg buffer increased from 1 to 10 blocks
-    - Health metrics saved to Redis (last_sweep_at, blocks_behind)
-    - Code split: helpers/confirmations extracted to separate modules
+Design invariants:
+    - 10-block reorg buffer on regular scans
+    - Health metrics persisted to Redis (last_sweep_at, blocks_behind)
 
 CRITICAL:
     - pool=True for mempool visibility
-    - match by subaddr_index.minor → invoice_addresses.address_index
+    - match by subaddr_index.minor -> invoice_addresses.address_index
     - Dust filter: ignore < DUST_THRESHOLD_ATOMIC
-    - Reorg: TX disappears → payment orphaned → invoice recalculated
+    - Reorg: TX disappears -> payment orphaned -> invoice recalculated
     - Own DB session per cycle (no shared state)
 """
 
@@ -47,7 +46,7 @@ from app.tasks.detection_helpers import (
 logger = logging.getLogger(__name__)
 
 
-# ── Core Scan Logic ────────────────────────────────────────────────────────
+# Core Scan Logic
 
 
 async def _scan_transfers(
@@ -133,16 +132,16 @@ async def _scan_transfers(
     return processed
 
 
-# ── Background Task ────────────────────────────────────────────────────────
+# Background Task
 
 
 async def detection_engine_loop() -> None:
     """Main detection engine background loop.
 
-    Regular scan: every 30s — fetch new blocks + mempool
-    Deep scan: every 1h — re-scan last 100 blocks
-    Confirmation update: every cycle — poll unconfirmed payments
-    Phase 6C: reorg buffer 10 blocks, health metrics to Redis
+    Regular scan: every 30s - fetch new blocks + mempool
+    Deep scan: every 1h - re-scan last 100 blocks
+    Confirmation update: every cycle - poll unconfirmed payments
+    Uses a 10-block reorg buffer and stores health metrics in Redis.
     """
     logger.info(
         "Detection engine started: scan=%ds, deep_scan=%ds, deep_blocks=%d, reorg_buffer=%d",
@@ -175,9 +174,9 @@ async def detection_engine_loop() -> None:
             scanned_height_for_health = last_scanned
 
             async with async_session() as db:
-                # ── Regular scan ───────────────────────────────────────
+                # Regular scan
                 if current_height > last_scanned:
-                    # Phase 6C: reorg buffer 10 blocks (was 1)
+                    # Reorg safety buffer: re-scan 10 blocks back
                     scan_from = max(last_scanned - REORG_BUFFER, 0)
                     processed = await _scan_transfers(
                         db,
@@ -188,7 +187,7 @@ async def detection_engine_loop() -> None:
 
                     if processed > 0:
                         logger.info(
-                            "Regular scan: %d payments, height %d→%d (buffer: %d)",
+                            "Regular scan: %d payments, height %d->%d (buffer: %d)",
                             processed,
                             last_scanned,
                             current_height,
@@ -197,7 +196,7 @@ async def detection_engine_loop() -> None:
 
                     checkpoint_to_save = current_height
 
-                # ── Deep scan (every 1h) ─────────────────────────────
+                # Deep scan (every 1h)
                 now = datetime.now(timezone.utc)
                 elapsed = (now - last_deep_scan).total_seconds()
 
@@ -212,7 +211,7 @@ async def detection_engine_loop() -> None:
 
                     if processed > 0:
                         logger.info(
-                            "Deep scan: %d payments, height %d→%d",
+                            "Deep scan: %d payments, height %d->%d",
                             processed,
                             deep_from,
                             current_height,
@@ -220,7 +219,7 @@ async def detection_engine_loop() -> None:
 
                     last_deep_scan = now
 
-                # ── Update confirmations ─────────────────────────────
+                # Update confirmations
                 confirmed = await update_unconfirmed(db)
                 if confirmed > 0:
                     logger.info("Confirmation update: %d payments confirmed", confirmed)
@@ -231,7 +230,7 @@ async def detection_engine_loop() -> None:
                 await save_last_scanned_height(checkpoint_to_save)
                 scanned_height_for_health = checkpoint_to_save
 
-            # Phase 6C/Wave 4: save health metrics after successful commit/checkpoint.
+            # Save health metrics after successful commit and checkpoint.
             await save_health_metrics(current_height, scanned_height_for_health)
 
         except asyncio.CancelledError:

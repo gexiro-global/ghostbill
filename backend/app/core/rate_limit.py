@@ -1,7 +1,7 @@
 """Redis sliding window rate limiter + per-merchant rate limiter.
 
 IP-based (sorted set): 6 tiers for unauthenticated/public/Tor requests.
-Merchant-based (INCR+EXPIRE, Phase 6C): write 120/min, read 300/min.
+Per-merchant rate limits (INCR+EXPIRE): write 120/min, read 300/min.
 
 Algorithm (sorted set per identifier):
 1. ZREMRANGEBYSCORE key 0 (now - window) -> remove expired entries
@@ -159,7 +159,7 @@ class SlidingWindowRateLimiter:
             logger.error(f"Rate limiter reset error: {e}")
 
 
-# ── Per-Merchant Rate Limiter (Phase 6C) ────────────────────────────
+# Per-Merchant Rate Limiter
 
 MERCHANT_LIMITS: dict[str, int] = {
     "write": 120,  # POST/PATCH/DELETE/PUT per minute
@@ -170,7 +170,7 @@ MERCHANT_LIMITS: dict[str, int] = {
 class MerchantRateLimiter:
     """Per-merchant rate limiter using Redis INCR + EXPIRE.
 
-    Simpler than sorted set — sufficient for merchant-level limits.
+    Simpler than sorted set - sufficient for merchant-level limits.
     """
 
     def __init__(self, redis: Redis, fail_open: bool = True):
@@ -227,7 +227,7 @@ class MerchantRateLimiter:
             )
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────
+# Helpers
 
 
 def get_identifier_for_key(api_key_hash: str) -> str:

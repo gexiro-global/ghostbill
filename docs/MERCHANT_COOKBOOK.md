@@ -1,6 +1,6 @@
 # GhostBill Merchant Cookbook
 
-**Version:** v1.3-rc3
+**Version:** v1.3-rc4
 **Audience:** merchants integrating GhostBill into checkout, billing, or e-commerce platforms.
 **Status:** audited release candidate. Verify every endpoint against the deployed [API reference](./API.md) before going live.
 
@@ -13,7 +13,7 @@ All examples use placeholder values:
 * Return URL: `https://merchant.example/orders/ORDER-1001`
 * Order ID: `ORDER-1001`
 * Customer ID: `CUSTOMER-1001`
-* Base URL: `https://your-ghostbill.example/v1` — your own GhostBill instance, clearnet or onion.
+* Base URL: `https://your-ghostbill.example/v1` - your own GhostBill instance, clearnet or onion.
 
 Replace every placeholder with values from your environment. Never paste production keys, real customer data, or wallet seeds into examples, logs, or issues.
 
@@ -40,7 +40,7 @@ Replace every placeholder with values from your environment. Never paste product
 Before you start you need:
 
 * A reachable GhostBill instance. Self-hosted with Docker Compose (see [`DEPLOYMENT.md`](./DEPLOYMENT.md)) or a hosted instance you control.
-* A Monero primary address (starts with `4`) and the matching **secret view key** (64 hex chars). GhostBill is non-custodial — your **spend key never leaves your wallet** and is never sent to GhostBill.
+* A Monero primary address (starts with `4`) and the matching **secret view key** (64 hex chars). GhostBill is non-custodial - your **spend key never leaves your wallet** and is never sent to GhostBill.
 * A webhook endpoint on your platform reachable from the GhostBill instance.
 * `curl` and `jq` for the examples below.
 
@@ -50,7 +50,7 @@ GhostBill does NOT require, store, or accept:
 * mnemonic / seed phrases
 * wallet files
 
-If any tool or person claiming to be a GhostBill maintainer asks for these, treat it as a scam attempt (see § 10).
+If any tool or person claiming to be a GhostBill maintainer asks for these, treat it as a scam attempt (see Section 10).
 
 ---
 
@@ -60,8 +60,8 @@ All authenticated endpoints use the `Authorization: Bearer <api_key>` header.
 
 API keys come in two environments:
 
-* `gb_live_<hex>` — production traffic
-* `gb_test_<hex>` — test environment (separate data)
+* `gb_live_<hex>` - production traffic
+* `gb_test_<hex>` - test environment (separate data)
 
 You receive both keys once when you register a merchant. They are shown a single time and stored as bcrypt hashes server-side. If you lose a key, create a new one via `POST /v1/api-keys` and rotate.
 
@@ -125,7 +125,7 @@ Notes:
 
 * `amount_xmr` is a string for precision. The server also returns `amount_atomic` (piconero, BIGINT). The atomic value is the source of truth.
 * `description` and `metadata` are merchant-defined. Use them to attach your order ID so you can match webhooks to orders.
-* `expires_in` is in seconds, range `600`–`86400`, default `3600`.
+* `expires_in` is in seconds, range `600`-`86400`, default `3600`.
 
 The response includes a unique Monero `address` (subaddress) you display to the customer.
 
@@ -133,9 +133,9 @@ The response includes a unique Monero `address` (subaddress) you display to the 
 
 From the invoice response, you have:
 
-* `address` — the Monero subaddress to pay (unique per invoice)
-* `amount_xmr` — the amount the customer must send
-* `expires_at` — ISO timestamp after which an unpaid invoice expires
+* `address` - the Monero subaddress to pay (unique per invoice)
+* `amount_xmr` - the amount the customer must send
+* `expires_at` - ISO timestamp after which an unpaid invoice expires
 
 A QR code containing `monero:<address>?tx_amount=<amount_xmr>` works in most Monero wallets.
 
@@ -143,7 +143,7 @@ A QR code containing `monero:<address>?tx_amount=<amount_xmr>` works in most Mon
 
 There are two ways to be notified:
 
-* **Webhook (recommended).** GhostBill calls your `webhook_url` for every relevant event. See § 5.
+* **Webhook (recommended).** GhostBill calls your `webhook_url` for every relevant event. See Section 5.
 * **Polling (fallback).** `GET /v1/invoices/{invoice_id}` returns the current `status` and embedded `payments[]`.
 
 ```bash
@@ -151,7 +151,7 @@ curl -X GET https://your-ghostbill.example/v1/invoices/<invoice_id> \
   -H "Authorization: Bearer gb_live_xxx..." | jq .
 ```
 
-Fulfill the order when the invoice reaches a settled status (`paid`, `overpaid`, or `late_paid`) **and** the associated payment is `confirmed`. Do not fulfill on `payment.detected` alone — see § 7.
+Fulfill the order when the invoice reaches a settled status (`paid`, `overpaid`, or `late_paid`) **and** the associated payment is `confirmed`. Do not fulfill on `payment.detected` alone - see Section 7.
 
 ---
 
@@ -172,7 +172,7 @@ curl -X POST https://your-ghostbill.example/v1/customers \
   }'
 ```
 
-All fields are optional. Email is plain-text — do not include data you cannot store in your jurisdiction.
+All fields are optional. Email is plain-text - do not include data you cannot store in your jurisdiction.
 
 ### 4.2. Create a subscription
 
@@ -192,11 +192,11 @@ curl -X POST https://your-ghostbill.example/v1/subscriptions \
 
 Lifecycle:
 
-* `active` — normal renewal cadence
-* `past_due` — invoice unpaid past `grace_days_soft`. Customer can still pay.
-* `expired` — unpaid past `grace_days_hard`. Subscription ends.
-* `paused` — manually paused via `POST /v1/subscriptions/{id}/pause`
-* `cancelled` — manually cancelled via `POST /v1/subscriptions/{id}/cancel`
+* `active` - normal renewal cadence
+* `past_due` - invoice unpaid past `grace_days_soft`. Customer can still pay.
+* `expired` - unpaid past `grace_days_hard`. Subscription ends.
+* `paused` - manually paused via `POST /v1/subscriptions/{id}/pause`
+* `cancelled` - manually cancelled via `POST /v1/subscriptions/{id}/cancel`
 
 Use the webhook events to drive your platform's state machine:
 

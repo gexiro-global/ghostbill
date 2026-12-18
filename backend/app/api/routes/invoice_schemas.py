@@ -1,11 +1,8 @@
-"""Invoice Pydantic schemas — request and response models.
-
-Extracted from invoices.py for maintainability (Phase 6B).
-"""
+"""Invoice Pydantic schemas - request and response models."""
 
 from pydantic import BaseModel, Field
 
-# ─── Request schemas ─────────────────────────────────────────────────────
+# Request schemas
 
 
 class InvoiceCreateRequest(BaseModel):
@@ -25,7 +22,7 @@ class InvoiceCreateRequest(BaseModel):
         default=None,
         ge=600,
         le=86400,
-        description="Seconds until expiry (600–86400, default 3600)",
+        description="Seconds until expiry (600-86400, default 3600)",
     )
     metadata: dict | None = Field(
         default=None,
@@ -33,7 +30,7 @@ class InvoiceCreateRequest(BaseModel):
     )
 
 
-# ─── Response schemas ────────────────────────────────────────────────────
+# Response schemas
 
 
 class InvoiceResponse(BaseModel):

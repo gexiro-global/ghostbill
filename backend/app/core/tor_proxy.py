@@ -57,7 +57,7 @@ class TorProxy:
         """Validate webhook URL against TOR_ONLY policy.
 
         Returns:
-            (valid, error_message) — valid=True if URL is allowed.
+            (valid, error_message) - valid=True if URL is allowed.
         """
         try:
             parsed = urlparse(url)
@@ -148,6 +148,6 @@ class TorProxy:
         return response
 
 
-# ─── Module-level instance ───────────────────────────────────────────────────
+# Module-level instance
 
 tor_proxy = TorProxy()

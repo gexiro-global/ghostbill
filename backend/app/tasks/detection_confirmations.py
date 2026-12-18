@@ -1,6 +1,6 @@
-"""Detection confirmation checker — updates unconfirmed payments, handles reorgs.
+"""Detection confirmation checker - updates unconfirmed payments, handles reorgs.
 
-Extracted from detection_engine.py in Phase 6C.
+Updates unconfirmed payments and handles chain reorganizations.
 Polls wallet-rpc get_transfer_by_txid for each detected (unconfirmed) payment.
 """
 
@@ -51,7 +51,7 @@ async def update_unconfirmed(db: AsyncSession) -> int:
                     )
                     continue
 
-                # TX disappeared repeatedly — possible reorg
+                # TX disappeared repeatedly - possible reorg
                 invoice_before = await load_invoice_with_payments(db, payment.invoice_id)
                 old_invoice_status = invoice_before.status if invoice_before else None
                 await payment_service.handle_reorg(db, payment)

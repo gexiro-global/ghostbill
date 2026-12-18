@@ -1,7 +1,4 @@
-"""API Key Pydantic schemas.
-
-Extracted from api_keys.py for maintainability (Phase 6B).
-"""
+"""API Key Pydantic schemas."""
 
 from typing import Optional
 
@@ -25,7 +22,7 @@ class ApiKeyResponse(BaseModel):
 
 
 class ApiKeyCreateResponse(BaseModel):
-    """Returned only on creation — plaintext key shown ONCE."""
+    """Returned only on creation - plaintext key shown ONCE."""
 
     id: str
     key: str
@@ -35,7 +32,7 @@ class ApiKeyCreateResponse(BaseModel):
 
 
 class ApiKeyCursorResponse(BaseModel):
-    """Phase 6B: cursor pagination response."""
+    """Cursor-paginated API key list response."""
 
     data: list[ApiKeyResponse]
     has_more: bool

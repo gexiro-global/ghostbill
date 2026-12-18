@@ -2,10 +2,10 @@
 FastAPI dependency: authenticate merchant via Bearer token.
 
 Supports two auth methods (auto-detected by token prefix):
-    1. API key: gb_live_<hex> / gb_test_<hex> → bcrypt verify → Merchant
-    2. Session token: gbs_<hex64> → Redis lookup → Merchant
+    1. API key: gb_live_<hex> / gb_test_<hex> -> bcrypt verify -> Merchant
+    2. Session token: gbs_<hex64> -> Redis lookup -> Merchant
 
-Phase 6C: sets request.state.merchant_id for merchant rate limiting.
+Sets request.state.merchant_id for per-merchant rate limiting.
 """
 
 import logging
@@ -39,7 +39,7 @@ async def _auth_via_api_key(
 ) -> Merchant:
     """Authenticate via API key (gb_live_/gb_test_).
 
-    Lookup by prefix → bcrypt verify → load merchant → update last_used_at.
+    Lookup by prefix -> bcrypt verify -> load merchant -> update last_used_at.
     """
     prefix = token[:KEY_PREFIX_LENGTH]
     result = await db.execute(select(ApiKey).where(ApiKey.key_prefix == prefix, ApiKey.is_active == True))
@@ -89,7 +89,7 @@ async def _auth_via_session(
 ) -> Merchant:
     """Authenticate via session token (gbs_<hex64>).
 
-    Lookup session in Redis → get merchant_id → load merchant.
+    Lookup session in Redis -> get merchant_id -> load merchant.
     """
     from app.core.monero_auth import validate_session
 
@@ -134,10 +134,10 @@ async def get_current_merchant(
     """FastAPI dependency: resolve authenticated merchant from Bearer token.
 
     Auto-detects auth method by token prefix:
-        - gb_live_ / gb_test_ → API key auth (bcrypt)
-        - gbs_ → Session token auth (Redis)
+        - gb_live_ / gb_test_ -> API key auth (bcrypt)
+        - gbs_ -> Session token auth (Redis)
 
-    Phase 6C: sets request.state.merchant_id for merchant rate limiting.
+    Sets request.state.merchant_id for per-merchant rate limiting.
     """
     authorization = request.headers.get("Authorization")
     token = parse_bearer_token(authorization)
@@ -153,7 +153,7 @@ async def get_current_merchant(
     else:
         merchant = await _auth_via_api_key(token, db)
 
-    # Phase 6C: expose merchant_id for middleware rate limiting
+    # Expose merchant_id for middleware rate limiting.
     request.state.merchant_id = merchant.id
 
     return merchant

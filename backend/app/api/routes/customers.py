@@ -1,9 +1,9 @@
 """Customer API routes.
 
-POST  /v1/customers         — Create customer (auth required)
-GET   /v1/customers         — List customers with cursor pagination (auth required)
-GET   /v1/customers/{id}    — Get customer detail (auth required)
-PATCH /v1/customers/{id}    — Update customer (auth required)
+POST  /v1/customers         - Create customer (auth required)
+GET   /v1/customers         - List customers with cursor pagination (auth required)
+GET   /v1/customers/{id}    - Get customer detail (auth required)
+PATCH /v1/customers/{id}    - Update customer (auth required)
 """
 
 import logging
@@ -60,7 +60,7 @@ def validate_metadata_value(value, depth: int = 0) -> None:
         raise ValueError("metadata string values must be at most 1024 characters.")
 
 
-# ─── Schemas ──────────────────────────────────────────────────────────
+# Schemas
 
 
 class CustomerCreateRequest(BaseModel):
@@ -113,7 +113,7 @@ class CustomerCursorResponse(BaseModel):
     has_more: bool
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────
+# Helpers
 
 
 def _customer_to_response(customer) -> CustomerResponse:
@@ -127,7 +127,7 @@ def _customer_to_response(customer) -> CustomerResponse:
     )
 
 
-# ─── Routes ───────────────────────────────────────────────────────────
+# Routes
 
 
 @router.post("", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)
@@ -203,7 +203,7 @@ async def update_customer(
     merchant: Merchant = Depends(get_current_merchant),
     db: AsyncSession = Depends(get_db),
 ):
-    """Update a customer (PATCH — only provided fields are changed)."""
+    """Update a customer (PATCH - only provided fields are changed)."""
     kwargs = {}
     raw = body.model_dump(exclude_unset=True)
     if "external_id" in raw:

@@ -1,6 +1,6 @@
 # GhostBill Upgrade Guide
 
-**Applies to:** v1.3-rc3 and later.
+**Applies to:** v1.3-rc4 and later (including upgrades from v1.3-rc3).
 **Audience:** self-hosted operators and merchants upgrading their GhostBill deployment.
 **Scope:** safe upgrade and rollback procedures for Docker Compose and source-checkout deployments.
 
@@ -38,7 +38,7 @@ All examples use placeholders. Replace before running.
 * **Read the CHANGELOG entry** for the target tag.
 * **Never expose wallet-rpc publicly** during or after an upgrade.
 * **Confirm Monero daemon sync** before and after.
-* **Run migrations** if the production compose does not auto-apply them (the default production compose in this repo does NOT auto-migrate — only the CI test compose does).
+* **Run migrations** if the production compose does not auto-apply them (the default production compose in this repo does NOT auto-migrate - only the CI test compose does).
 * **Keep secrets out of upgrade logs and tickets.** Wallet seeds, spend keys, `.env`, API keys, and webhook secrets never belong in a paste.
 
 ---
@@ -92,10 +92,10 @@ git fetch --all --tags
 git log --oneline -10
 
 # 3. Read CHANGELOG for the target tag BEFORE checkout
-git show v1.3-rc3:CHANGELOG.md | head -40
+git show v1.3-rc4:CHANGELOG.md | head -40
 
 # 4. Checkout (or merge main) to the target tag
-git checkout v1.3-rc3
+git checkout v1.3-rc4
 # OR for the moving main branch on a staging host:
 # git pull origin main
 
@@ -143,7 +143,7 @@ cp .env /opt/ghostbill-backups/env_pre-upgrade_$(date +%Y%m%d_%H%M)
 
 # Checkout the target tag/commit
 git fetch --all --tags
-git checkout v1.3-rc3
+git checkout v1.3-rc4
 
 # Optional: run the local CI gate on a staging clone
 bash scripts/ci-test.sh
@@ -180,14 +180,14 @@ docker exec ghostbill_backend alembic history --verbose
 **Important:**
 
 * **Always back up the database before running migrations.** Some migrations may be irreversible or only partially reversible.
-* **Do not skip versions** by checking out a far-future tag without running the intermediate migrations — Alembic will refuse, but if you bypass it, you get inconsistent schema.
-* **Rollback caveat:** `git checkout <older-tag>` does NOT rewind the database. Downgrading schema requires either an Alembic downgrade (where supported) or restoring from the backup taken in § 2.
+* **Do not skip versions** by checking out a far-future tag without running the intermediate migrations - Alembic will refuse, but if you bypass it, you get inconsistent schema.
+* **Rollback caveat:** `git checkout <older-tag>` does NOT rewind the database. Downgrading schema requires either an Alembic downgrade (where supported) or restoring from the backup taken in Section 2.
 
 If a migration fails mid-way:
 
 1. Capture the error (sanitized).
 2. Do **not** run further migrations.
-3. Restore the database backup taken in § 2.
+3. Restore the database backup taken in Section 2.
 4. Open a sanitized issue with the migration revision ID and the error excerpt.
 
 ---
@@ -196,14 +196,14 @@ If a migration fails mid-way:
 
 Review your `.env` against `.env.example` after every upgrade. Common fields that may change between releases:
 
-* `APP_VERSION` — must match the deployed code. The repo includes `scripts/bump-version.sh` for keeping `VERSION`, `pyproject.toml`, `config.py`, `.env.example`, and `.env` aligned.
-* `REDIS_PASSWORD` and `REDIS_URL` — if Redis authentication is enabled in the compose file, your `.env` must include the password in `REDIS_URL`: `redis://:<password>@<host>:<port>/0`.
-* `WALLET_RPC_HOST` — the address backend uses to reach `wallet-rpc`. Must remain reachable only from inside the Docker network, never from the public internet.
-* `CONFIRMATION_THRESHOLD` — default `10`. Changing this changes when invoices transition to `paid`.
-* `RATE_LIMIT_*` — per-IP and per-merchant request quotas.
-* `MASTER_ENCRYPTION_KEY` — do **not** rotate without a documented re-encryption plan; rotating in place will make existing encrypted view keys unreadable.
-* `SECRET_KEY` — used for session signing; rotating it invalidates active dashboard sessions.
-* `WEBHOOK_SIGNING_KEY` and per-merchant `webhook_secret` — do not rotate during a routine upgrade unless you intend to break existing verifications on the merchant side.
+* `APP_VERSION` - must match the deployed code. The repo includes `scripts/bump-version.sh` for keeping `VERSION`, `pyproject.toml`, `config.py`, `.env.example`, and `.env` aligned.
+* `REDIS_PASSWORD` and `REDIS_URL` - if Redis authentication is enabled in the compose file, your `.env` must include the password in `REDIS_URL`: `redis://:<password>@<host>:<port>/0`.
+* `WALLET_RPC_HOST` - the address backend uses to reach `wallet-rpc`. Must remain reachable only from inside the Docker network, never from the public internet.
+* `CONFIRMATION_THRESHOLD` - default `10`. Changing this changes when invoices transition to `paid`.
+* `RATE_LIMIT_*` - per-IP and per-merchant request quotas.
+* `MASTER_ENCRYPTION_KEY` - do **not** rotate without a documented re-encryption plan; rotating in place will make existing encrypted view keys unreadable.
+* `SECRET_KEY` - used for session signing; rotating it invalidates active dashboard sessions.
+* `WEBHOOK_SIGNING_KEY` and per-merchant `webhook_secret` - do not rotate during a routine upgrade unless you intend to break existing verifications on the merchant side.
 
 Never copy `.env` into a chat message, ticket, or screenshot, even when redacted. Diff structure only:
 
@@ -299,7 +299,7 @@ The safe rollback path:
    ```bash
    git checkout <previous-tag>
    ```
-4. **Restore the database** from the backup taken in § 2 if any migrations ran:
+4. **Restore the database** from the backup taken in Section 2 if any migrations ran:
 
    ```bash
    gunzip -c /opt/ghostbill-backups/db_pre-upgrade_<timestamp>.sql.gz \
@@ -314,7 +314,7 @@ The safe rollback path:
    docker compose build backend
    docker compose up -d
    ```
-7. **Verify health** (§ 9) before re-enabling traffic.
+7. **Verify health** (Section 9) before re-enabling traffic.
 8. **Reconcile** payments and webhooks for the upgrade window. Replay any webhooks that landed against the new schema but need to be re-applied against the rolled-back schema.
 
 The repo does not provide a one-command rollback; treat rollback as an explicit operator procedure.
@@ -354,7 +354,7 @@ bash scripts/ci-test.sh
 When a new version is published:
 
 * The CHANGELOG entry describes what changed.
-* Re-read § 2 through § 9.
+* Re-read Section 2 through Section 9.
 * Add any new env keys from `.env.example` into your `.env`.
 * Run migrations.
 
@@ -372,7 +372,7 @@ When a new version is published:
 | `401 Unauthorized` after upgrade | API key environment mismatch or rotated key | `GET /v1/merchants/me` with the same key on the previous tag | Use the correct env key; rotate via `POST /v1/api-keys` if needed |
 | Webhook signature failures on merchant side | Merchant verifier reads parsed JSON instead of raw body | Reproduce against a stored delivery body | Always verify against raw bytes; use `compare_digest` |
 | Duplicate webhook events post-restart | Normal retry behavior | `X-GhostBill-Delivery-Id` in logs | Deduplicate on delivery ID |
-| `alembic upgrade head` errors | Conflicting schema state, missing dependency | `alembic current`, error output | Restore DB from § 2 backup, open sanitized issue |
+| `alembic upgrade head` errors | Conflicting schema state, missing dependency | `alembic current`, error output | Restore DB from Section 2 backup, open sanitized issue |
 | `/health` `version` shows old version | Stale container, `.env` `APP_VERSION` not updated, or build skipped | `git log -1`, `grep APP_VERSION .env` | `docker compose build backend && docker compose up -d` |
 | pytest cache permission warning during CI | Non-root container cannot write to `/app/.pytest_cache` | n/a | Non-blocking; tests still pass. Tracked as a separate cosmetic backlog item. |
 
@@ -393,7 +393,7 @@ Never paste:
 * Production logs containing `Authorization`, `X-GhostBill-Signature`, customer email, or wallet addresses.
 * Screenshots that expose any of the above.
 
-GhostBill maintainers will never request any of these to diagnose an upgrade problem. See § 14 for what to share instead.
+GhostBill maintainers will never request any of these to diagnose an upgrade problem. See Section 14 for what to share instead.
 
 ---
 

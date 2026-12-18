@@ -8,12 +8,12 @@
 Running GhostBill on clearnet means a reverse proxy (e.g., Cloudflare) will
 process your traffic metadata, including merchant IP address, API key timing,
 invoice creation patterns, and customer access times. **For maximum privacy,
-use Tor-only deployment.** Clearnet is a convenience option — the decision
+use Tor-only deployment.** Clearnet is a convenience option - the decision
 and its privacy trade-offs are yours.
 
 ## Prerequisites
 
-- GhostBill running (5 containers healthy via `docker compose ps`)
+- GhostBill running (4 core containers healthy via `docker compose ps`)
 - A domain name with DNS you control
 - A reverse proxy / CDN (Cloudflare recommended for DDoS protection)
 - SSL certificate (Cloudflare Origin CA or Let's Encrypt)
@@ -21,11 +21,11 @@ and its privacy trade-offs are yours.
 ## Architecture
 
 ```
-Browser → Cloudflare (DDoS + TLS termination)
-       → nginx (your server, ports 80/443)
-          ├── yourdomain.com          → static landing / pay page
-          ├── api.yourdomain.com      → FastAPI backend (:8000)
-          └── dashboard.yourdomain.com → Next.js frontend (:3000)
+Browser -> Cloudflare (DDoS + TLS termination)
+        -> nginx (your server, ports 80/443)
+           |-- yourdomain.com           -> static landing / pay page
+           |-- api.yourdomain.com       -> FastAPI backend (:8000)
+           `-- dashboard.yourdomain.com -> optional dashboard service (:3000)
 
 Tor hidden services remain unchanged and independent.
 ```
@@ -34,7 +34,7 @@ Tor hidden services remain unchanged and independent.
 
 ### Option A: Cloudflare Origin CA (recommended with Cloudflare)
 
-1. Cloudflare Dashboard → SSL/TLS → Origin Server → Create Certificate
+1. Cloudflare Dashboard -> SSL/TLS -> Origin Server -> Create Certificate
 2. Key type: RSA 2048, Hostnames: `yourdomain.com`, `*.yourdomain.com`
 3. Save certificate as `origin.crt` and private key as `origin.key`
 4. Set SSL mode to **Full (Strict)**
@@ -90,7 +90,7 @@ Verify:
 docker compose -f docker-compose.yml -f docker-compose.clearnet.yml ps
 ```
 
-Expected: 6 containers (5 existing + nginx), all healthy.
+Expected: 5 containers (4 core services + nginx), all healthy.
 
 ## Step 5: Firewall
 
@@ -119,14 +119,13 @@ curl -s --connect-timeout 5 http://your.server.ip/ || echo "BLOCKED (correct)"
 
 ## Step 6: CORS Update
 
-Add your clearnet domains to the CORS config in `backend/app/main.py`:
+Add your clearnet domains to `_cors_origins` in `backend/app/main.py`:
 
 ```python
-origins = [
-    # Existing Tor origins...
+_cors_origins.extend([
     "https://dashboard.yourdomain.com",
     "https://yourdomain.com",
-]
+])
 ```
 
 Rebuild backend:

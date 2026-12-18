@@ -6,6 +6,14 @@ All notable changes to GhostBill are documented in this file.
 
 ### Added
 
+- Added official WHMCS Monero Gateway module (`integrations/whmcs/ghostbill-whmcs/`, tag `whmcs-v0.1.0`, `Apache-2.0`) featuring HMAC-signed checkout launch (`checkout.php`), authoritative invoice verification (`callback/ghostbill.php`), fail-closed `USD`/`EUR`/`XMR` price conversion, cURL redirect isolation (`CURLOPT_FOLLOWLOCATION = false`), chain reorg alerts, and 32 PHP CLI unit tests
+- Added `WHMCS Module Tests` CI job in `.github/workflows/ci.yml` (`php -l` and PHP unit suite)
+- Updated `docs/SECURITY-AUDIT.md` with Etap B7 (WooCommerce `0.1.0`) and Etap B8 (WHMCS `0.1.0`) SAST, unit, and Docker E2E verification coverage
+
+## [woocommerce-v0.1.0] - 2026-12-18
+
+### Added
+
 - Added official WooCommerce Monero Gateway plugin (`integrations/woocommerce/ghostbill-woocommerce/`, tag `woocommerce-v0.1.0`, `GPL-3.0-or-later`) supporting WooCommerce HPOS, Block Checkout, Classic Checkout, USD/EUR/XMR conversion with stale-price guard, hosted/inline payment modes, HMAC-SHA256 `v2` webhook verification (`POST /wp-json/ghostbill/v1/webhook`), and 32 zero-dependency PHP unit tests
 - Added `WooCommerce Plugin Tests` CI job in `.github/workflows/ci.yml` (`php -l` and PHP unit suite)
 

@@ -446,3 +446,7 @@ with GhostBill(api_key="gb_live_...", base_url="https://your-ghostbill.example")
 
 event = webhooks.construct_event(payload=raw_body, headers=request.headers, secret="whsec_...")
 ```
+
+### WooCommerce Storefront Plugin (`woocommerce-v0.1.0`)
+
+For WordPress and WooCommerce merchants (`8.0+`, HPOS, and Block Checkout), install the drop-in plugin from [`integrations/woocommerce/ghostbill-woocommerce/`](../integrations/woocommerce/ghostbill-woocommerce/README.md) or download `ghostbill-woocommerce-0.1.0.zip` from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases). It handles `GET /v1/price`, `POST /v1/invoices`, hosted/inline checkout, and HMAC-SHA256 `v2` webhooks automatically via `POST /wp-json/ghostbill/v1/webhook`.

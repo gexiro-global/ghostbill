@@ -6,6 +6,13 @@ All notable changes to GhostBill are documented in this file.
 
 ### Added
 
+- Added official WooCommerce Monero Gateway plugin (`integrations/woocommerce/ghostbill-woocommerce/`, tag `woocommerce-v0.1.0`, `GPL-3.0-or-later`) supporting WooCommerce HPOS, Block Checkout, Classic Checkout, USD/EUR/XMR conversion with stale-price guard, hosted/inline payment modes, HMAC-SHA256 `v2` webhook verification (`POST /wp-json/ghostbill/v1/webhook`), and 32 zero-dependency PHP unit tests
+- Added `WooCommerce Plugin Tests` CI job in `.github/workflows/ci.yml` (`php -l` and PHP unit suite)
+
+## [sdk-v0.2.0] - 2026-12-18
+
+### Added
+
 - Implemented complete `ghostbill-python` `0.2.0` SDK (`GhostBill` sync client, `AsyncGhostBill` async client, 9 resource namespaces, retry/backoff, Tor SOCKS5 `proxy` option, path-traversal guards, `ghostbill.webhooks` HMAC-SHA256 `v2`/`v1` verification, and 54 `httpx.MockTransport` unit tests)
 - Added `docs/SECURITY-AUDIT.md` summarizing clean static analysis (`ruff`, `bandit`, `semgrep`) and automated test verification
 - Added runnable merchant integration examples under `examples/` (`merchant_quickstart.py`, `fastapi_webhook_receiver.py`)

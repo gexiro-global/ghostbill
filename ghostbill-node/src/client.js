@@ -11,7 +11,7 @@ import {
   ValidationError,
 } from './errors.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'DELETE']);

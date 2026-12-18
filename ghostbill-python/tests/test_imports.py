@@ -7,6 +7,7 @@ def test_top_level_imports() -> None:
     assert hasattr(ghostbill, "GhostBill")
     assert hasattr(ghostbill, "AsyncGhostBill")
     assert hasattr(ghostbill, "GhostBillError")
+    assert hasattr(ghostbill, "webhooks")
     assert hasattr(ghostbill, "__version__")
 
 
@@ -14,7 +15,7 @@ def test_version_string() -> None:
     import ghostbill
     from ghostbill import __version__
 
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.2.0"
     assert __version__ in ghostbill.__version__
 
 

@@ -13,6 +13,15 @@ cp .env.test.example .env.test
 ./scripts/ci-test.sh
 ```
 
+## Pre-built Container Image (GHCR + SLSA Provenance)
+
+Signed multi-architecture container images (`linux/amd64` and `linux/arm64`) with an attached OCI SBOM and SLSA Build Provenance attestation are published to GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/gexiro-global/ghostbill:1.3.0
+gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:1.3.0 --owner gexiro-global
+```
+
 ## Production notes
 
 - Do not reuse CI secrets in production

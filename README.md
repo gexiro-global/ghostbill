@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Network-Tor--Native-7D4698?style=flat-square" alt="Tor-Native">
   <img src="https://img.shields.io/badge/Transaction_Fees-0%25-10B981?style=flat-square" alt="0% Fees">
   <a href="https://github.com/gexiro-global/ghostbill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gexiro-global/ghostbill/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status"></a>
+  <a href="https://github.com/gexiro-global/ghostbill/pkgs/container/ghostbill"><img src="https://img.shields.io/badge/GHCR-1.3.0_Multi--Arch-2496ED?style=flat-square" alt="GHCR ghcr.io/gexiro-global/ghostbill"></a>
 </p>
 
 # GhostBill
@@ -45,7 +46,7 @@ Custodial gateways charge 0.5-2% per transaction and retain custody risk. Genera
 | Webhooks | 22 HMAC-SHA256 signed event types, replay headers, 7 retries over 38h, Dead Letter Queue |
 | Pagination & Auth | Stripe-style cursor pagination, `gb_live_`/`gb_test_` bcrypt keys, optional wallet signature auth |
 | Client Tooling | CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill 0.2.1`](ghostbill-python/README.md) ([PyPI](https://pypi.org/project/ghostbill/), `Apache-2.0`), Node.js/TS SDK [`@gexiro/ghostbill 0.1.0`](ghostbill-node/README.md) (`Apache-2.0`), [WooCommerce Plugin `0.1.0`](integrations/woocommerce/ghostbill-woocommerce/README.md) (`GPL-3.0-or-later`), [WHMCS Module `0.1.0`](integrations/whmcs/ghostbill-whmcs/README.md) (`Apache-2.0`), and [Examples](examples/README.md) |
-| Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`) |
+| Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`); pre-built [`ghcr.io/gexiro-global/ghostbill:1.3.0`](https://github.com/gexiro-global/ghostbill/pkgs/container/ghostbill) (`linux/amd64`, `linux/arm64`, SLSA attested) |
 
 ---
 
@@ -89,6 +90,8 @@ cp .env.test.example .env.test
 ```
 
 No `wallet-rpc`, Tor daemon, or production secrets are required for the CI verification gate. For self-hosted production setup, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+Pre-built multi-arch backend images (`linux/amd64`, `linux/arm64`) with OCI SBOM and SLSA Build Provenance are published at `ghcr.io/gexiro-global/ghostbill:1.3.0` (`gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:1.3.0 --owner gexiro-global`).
 
 ---
 

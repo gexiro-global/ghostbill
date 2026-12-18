@@ -1,4 +1,4 @@
-"""Minimal end-to-end merchant quickstart using ghostbill-python 0.2.0."""
+"""Minimal end-to-end merchant quickstart using ghostbill 0.2.1."""
 
 from __future__ import annotations
 
@@ -52,7 +52,9 @@ def main() -> None:
     ).encode()
     timestamp = datetime.now(timezone.utc).isoformat()
     delivery_id = "deliv_quickstart_01"
-    sig = webhooks.sign_payload(sample_body, demo_secret, timestamp=timestamp, delivery_id=delivery_id)
+    sig = webhooks.sign_payload(
+        sample_body, demo_secret, timestamp=timestamp, delivery_id=delivery_id
+    )
     verified = webhooks.construct_event(
         sample_body,
         {

@@ -10,11 +10,14 @@ Official Python SDK (`0.2.1`) for the self-hosted [GhostBill](https://ghostbill.
 
 ## Installation
 
-Install from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases) (or PyPI `pip install ghostbill` once the `sdk-v0.2.1` release tag publishes via PyPI OIDC), or from a local checkout:
+Install from [PyPI](https://pypi.org/project/ghostbill/), [GitHub Release `sdk-v0.2.1`](https://github.com/gexiro-global/ghostbill/releases/tag/sdk-v0.2.1), or a local checkout:
 
 ```bash
+pip install ghostbill
+# Or pin exact version:
+pip install ghostbill==0.2.1
+# Or from a local checkout:
 pip install -e ./ghostbill-python
-# Or install a tagged release wheel from GitHub Releases (see releases page for exact tag asset URL)
 ```
 
 Tagged `sdk-v*` releases also support zero-secret PyPI OIDC Trusted Publishing via `.github/workflows/publish-sdk.yml`.

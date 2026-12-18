@@ -43,7 +43,7 @@ Custodial gateways charge 0.5-2% per transaction and retain custody risk. Genera
 | Subscription States | 6 states: `active`, `paused`, `past_due`, `cancelled`, `expired`, `trialing` |
 | Webhooks | 22 HMAC-SHA256 signed event types, replay headers, 7 retries over 38h, Dead Letter Queue |
 | Pagination & Auth | Stripe-style cursor pagination, `gb_live_`/`gb_test_` bcrypt keys, optional wallet signature auth |
-| Client Tooling | Included management CLI (`cli/ghostbill-cli.py`) and Python SDK (`ghostbill-python/`, Apache-2.0) |
+| Client Tooling | Included management CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill-python 0.2.0`](ghostbill-python/README.md) (`Apache-2.0`), and [Examples](examples/README.md) |
 | Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`) |
 
 ---

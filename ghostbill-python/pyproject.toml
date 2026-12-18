@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Gexiro Global Enterprises Ltd" }]
 keywords = ["ghostbill", "monero", "xmr", "payments", "subscriptions", "billing", "non-custodial"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",

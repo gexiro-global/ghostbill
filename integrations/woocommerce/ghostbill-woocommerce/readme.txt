@@ -1,0 +1,38 @@
+=== GhostBill Monero Gateway for WooCommerce ===
+Contributors: gexiroglobal
+Tags: monero, xmr, crypto, payment-gateway, woocommerce, non-custodial, privacy
+Requires at least: 6.4
+Tested up to: 6.9
+Requires PHP: 8.1
+Stable tag: 0.1.0
+License: GPL-3.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Accept non-custodial Monero (XMR) payments directly into your own wallet via GhostBill with 0% gateway fees, HPOS, Block Checkout, and HMAC-SHA256 webhooks.
+
+== Description ==
+
+GhostBill connects your WooCommerce store to your self-hosted or managed GhostBill server. Customer payments settle directly to single-use Monero subaddresses derived from your view-only wallet without ever exposing your spend key or paying percentage-based intermediary cuts.
+
+Key features:
+* Non-custodial architecture (GhostBill server holds view-only keys only).
+* Real-time XMR conversion for XMR, USD, and EUR store currencies with fail-closed stale price protection.
+* Supports both WooCommerce Block Checkout and Classic Shortcode Checkout.
+* Full High-Performance Order Storage (HPOS) compatibility via WooCommerce CRUD APIs.
+* Constant-time HMAC-SHA256 v2 webhook signature verification (`X-GhostBill-Signature`, replay tolerance window, duplicate delivery ID deduplication).
+* Automated chain reorganization (`invoice.reverted` / `payment.orphaned`) hold alerts.
+* Dual API / Public Checkout URL setting for private Docker networks or Tor hidden-service backends.
+
+== Installation ==
+
+1. Download `ghostbill-woocommerce-0.1.0.zip` from the GhostBill GitHub Releases page.
+2. In WordPress Admin, navigate to Plugins -> Add New -> Upload Plugin and upload the ZIP file.
+3. Activate **GhostBill Monero Gateway for WooCommerce**.
+4. Open WooCommerce -> Settings -> Payments -> GhostBill (Monero XMR).
+5. Enter your GhostBill API Base URL, API Key (`gb_live_...` or `gb_test_...`), and Webhook Secret (`whsec_...`).
+6. Copy the displayed Webhook URL (`/wp-json/ghostbill/v1/webhook`) into your GhostBill merchant settings.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial release with Classic & Block Checkout support, HPOS CRUD, USD/EUR/XMR conversion, hosted/inline checkout modes, and HMAC-SHA256 v2 webhook verification.

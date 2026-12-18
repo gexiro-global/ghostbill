@@ -43,7 +43,7 @@ Custodial gateways charge 0.5-2% per transaction and retain custody risk. Genera
 | Subscription States | 6 states: `active`, `paused`, `past_due`, `cancelled`, `expired`, `trialing` |
 | Webhooks | 22 HMAC-SHA256 signed event types, replay headers, 7 retries over 38h, Dead Letter Queue |
 | Pagination & Auth | Stripe-style cursor pagination, `gb_live_`/`gb_test_` bcrypt keys, optional wallet signature auth |
-| Client Tooling | Included management CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill-python 0.2.0`](ghostbill-python/README.md) (`Apache-2.0`), and [Examples](examples/README.md) |
+| Client Tooling | CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill-python 0.2.0`](ghostbill-python/README.md) (`Apache-2.0`), [WooCommerce Plugin `0.1.0`](integrations/woocommerce/ghostbill-woocommerce/README.md) (`GPL-3.0-or-later`), and [Examples](examples/README.md) |
 | Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`) |
 
 ---
@@ -117,6 +117,7 @@ Client / Checkout  -->  FastAPI Core (:8000 / .onion)
 | [Clearnet Setup](docs/clearnet-setup.md) | Optional nginx reverse proxy, TLS, and Cloudflare configuration |
 | [Upgrade Guide](docs/UPGRADE.md) | Migrations, verification, and rollback procedures |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnosing node sync, wallet-rpc, webhook, and subscription issues |
+| [WooCommerce Gateway Plugin](integrations/woocommerce/ghostbill-woocommerce/README.md) | WordPress / WooCommerce HPOS & Block Checkout Monero plugin (`woocommerce-v0.1.0`) |
 | [Changelog](CHANGELOG.md) | Release history |
 
 ---
@@ -125,6 +126,7 @@ Client / Checkout  -->  FastAPI Core (:8000 / .onion)
 
 - Core server, CLI, and migrations: [AGPL-3.0](LICENSE)
 - Python SDK (`ghostbill-python/`): [Apache-2.0](ghostbill-python/LICENSE)
+- WooCommerce Gateway Plugin (`integrations/woocommerce/ghostbill-woocommerce/`): [GPL-3.0-or-later](integrations/woocommerce/ghostbill-woocommerce/LICENSE)
 - Vulnerability reporting: see [SECURITY.md](SECURITY.md) or [https://ghostbill.org/security](https://ghostbill.org/security)
 
 ---

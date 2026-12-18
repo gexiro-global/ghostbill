@@ -62,6 +62,27 @@ jobs:
       - name: Run Python SDK test suite
         run: pytest ghostbill-python/tests -v --tb=short
 
+
+  woocommerce-test:
+    name: WooCommerce Plugin Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ensure PHP CLI is available
+        run: |
+          if ! command -v php >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends php-cli
+          fi
+          php -v
+
+      - name: Lint and run WooCommerce plugin unit tests
+        run: |
+          find integrations/woocommerce -name '*.php' -exec php -l {} +
+          php integrations/woocommerce/tests/run_tests.php
+
   test:
     name: Build, Migrate & Test
     runs-on: ubuntu-latest

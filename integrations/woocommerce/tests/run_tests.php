@@ -1,0 +1,530 @@
+<?php
+/**
+ * Zero-dependency PHP CLI test suite for GhostBill WooCommerce plugin components.
+ *
+ * Covers:
+ * - Webhook HMAC-SHA256 v2/v1 signature verification & replay protection
+ * - API client URL/path-segment sanitization & redirect blocking
+ * - XMR/USD/EUR amount conversion, rounding, stale-feed rejection & dust floor
+ * - Order state machine transitions, idempotency, expiration & reorg handling
+ */
+
+declare(strict_types=1);
+
+define( 'ABSPATH', __DIR__ . '/../ghostbill-woocommerce/' );
+define( 'GHOSTBILL_WC_VERSION', '0.1.0' );
+
+require_once ABSPATH . 'includes/class-ghostbill-api-client.php';
+require_once ABSPATH . 'includes/class-ghostbill-webhook-verifier.php';
+require_once ABSPATH . 'includes/class-ghostbill-webhook-handler.php';
+
+final class MockOrder {
+	private int $id;
+	private string $status = 'pending';
+	private bool $paid = false;
+	private ?string $transaction_id = null;
+
+	/** @var array<string, mixed> */
+	private array $meta = array();
+
+	/** @var array<int, string> */
+	public array $notes = array();
+
+	public function __construct( int $id = 101 ) {
+		$this->id = $id;
+	}
+
+	public function get_id(): int {
+		return $this->id;
+	}
+
+	public function get_status(): string {
+		return $this->status;
+	}
+
+	public function is_paid(): bool {
+		return $this->paid;
+	}
+
+	public function get_transaction_id(): ?string {
+		return $this->transaction_id;
+	}
+
+	/** @return mixed */
+	public function get_meta( string $key ) {
+		return $this->meta[ $key ] ?? '';
+	}
+
+	/** @param mixed $value */
+	public function update_meta_data( string $key, $value ): void {
+		$this->meta[ $key ] = $value;
+	}
+
+	public function add_order_note( string $note ): void {
+		$this->notes[] = $note;
+	}
+
+	public function payment_complete( string $transaction_id = '' ): void {
+		$this->paid           = true;
+		$this->transaction_id = $transaction_id;
+		$this->status         = 'processing';
+	}
+
+	public function update_status( string $new_status, string $note = '' ): void {
+		$this->status = $new_status;
+		if ( '' !== $note ) {
+			$this->notes[] = $note;
+		}
+	}
+
+	public function save(): void {}
+}
+
+$passed = 0;
+$failed = 0;
+
+function gb_assert( bool $condition, string $label ): void {
+	global $passed, $failed;
+	if ( $condition ) {
+		$passed++;
+		echo "PASS: {$label}\n";
+	} else {
+		$failed++;
+		fwrite( STDERR, "FAIL: {$label}\n" );
+	}
+}
+
+function gb_assert_throws( string $exception_class, callable $fn, string $label ): void {
+	try {
+		$fn();
+		gb_assert( false, "{$label} (expected {$exception_class})" );
+	} catch ( Throwable $e ) {
+		gb_assert( $e instanceof $exception_class, "{$label} (caught " . get_class( $e ) . ')' );
+	}
+}
+
+// --- 1. Webhook verifier tests ---
+$secret      = 'whsec_test_secret_material';
+$now         = 1797600000;
+$timestamp   = gmdate( 'c', $now - 20 );
+$delivery_id = '11111111-2222-4333-8444-555555555555';
+$raw_payload = '{"event":"invoice.paid","invoice":{"id":"inv_abc123","status":"paid"}}';
+$sig_v2      = hash_hmac( 'sha256', "{$timestamp}.{$delivery_id}.{$raw_payload}", $secret );
+
+$verified = GhostBill_Webhook_Verifier::verify(
+	$raw_payload,
+	array(
+		'X-GhostBill-Signature'         => strtoupper( $sig_v2 ),
+		'X-GhostBill-Signature-Version' => 'v2',
+		'X-GhostBill-Timestamp'         => $timestamp,
+		'X-GhostBill-Delivery-Id'       => $delivery_id,
+		'X-GhostBill-Event-Type'        => 'invoice.paid',
+	),
+	$secret,
+	300,
+	false,
+	$now
+);
+gb_assert( 'invoice.paid' === $verified['event'] && 'v2' === $verified['version'], 'v2 HMAC verification passes (case-insensitive hex)' );
+
+// WordPress REST header shape (lowercase underscores + single-element array values).
+$wp_verified = GhostBill_Webhook_Verifier::verify(
+	$raw_payload,
+	array(
+		'x_ghostbill_signature'         => array( $sig_v2 ),
+		'x_ghostbill_signature_version' => array( 'v2' ),
+		'x_ghostbill_timestamp'         => array( $timestamp ),
+		'x_ghostbill_delivery_id'       => array( $delivery_id ),
+		'x_ghostbill_event_type'        => array( 'invoice.paid' ),
+	),
+	$secret,
+	300,
+	false,
+	$now
+);
+gb_assert( $delivery_id === $wp_verified['delivery_id'], 'WP_REST_Request header normalization works' );
+
+// Tampered body rejection.
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $sig_v2, $timestamp, $delivery_id, $secret, $now ) {
+		GhostBill_Webhook_Verifier::verify(
+			'{"event":"invoice.paid","invoice":{"id":"inv_evil"}}',
+			array(
+				'X-GhostBill-Signature'         => $sig_v2,
+				'X-GhostBill-Signature-Version' => 'v2',
+				'X-GhostBill-Timestamp'         => $timestamp,
+				'X-GhostBill-Delivery-Id'       => $delivery_id,
+			),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Tampered payload fails v2 HMAC verification'
+);
+
+// Replay window expired rejection.
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $raw_payload, $delivery_id, $secret, $now ) {
+		$stale_ts  = gmdate( 'c', $now - 600 );
+		$stale_sig = hash_hmac( 'sha256', "{$stale_ts}.{$delivery_id}.{$raw_payload}", $secret );
+		GhostBill_Webhook_Verifier::verify(
+			$raw_payload,
+			array(
+				'X-GhostBill-Signature'         => $stale_sig,
+				'X-GhostBill-Signature-Version' => 'v2',
+				'X-GhostBill-Timestamp'         => $stale_ts,
+				'X-GhostBill-Delivery-Id'       => $delivery_id,
+			),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Stale timestamp rejected by replay window'
+);
+
+// Future timestamp beyond tolerance rejected.
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $raw_payload, $delivery_id, $secret, $now ) {
+		$future_ts  = gmdate( 'c', $now + 900 );
+		$future_sig = hash_hmac( 'sha256', "{$future_ts}.{$delivery_id}.{$raw_payload}", $secret );
+		GhostBill_Webhook_Verifier::verify(
+			$raw_payload,
+			array(
+				'X-GhostBill-Signature'         => $future_sig,
+				'X-GhostBill-Signature-Version' => 'v2',
+				'X-GhostBill-Timestamp'         => $future_ts,
+				'X-GhostBill-Delivery-Id'       => $delivery_id,
+			),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Future clock skew beyond tolerance rejected'
+);
+
+// Missing v2 headers rejected.
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $raw_payload, $sig_v2, $secret, $now ) {
+		GhostBill_Webhook_Verifier::verify(
+			$raw_payload,
+			array( 'X-GhostBill-Signature' => $sig_v2 ),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Missing timestamp/delivery_id rejected in v2 mode'
+);
+
+// Legacy v1 opt-in behavior.
+$sig_v1 = hash_hmac( 'sha256', $raw_payload, $secret );
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $raw_payload, $sig_v1, $secret, $now ) {
+		GhostBill_Webhook_Verifier::verify(
+			$raw_payload,
+			array(
+				'X-GhostBill-Signature'         => $sig_v1,
+				'X-GhostBill-Signature-Version' => 'v1',
+			),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Legacy v1 rejected when disabled'
+);
+
+$v1_ok = GhostBill_Webhook_Verifier::verify(
+	$raw_payload,
+	array(
+		'X-GhostBill-Signature'         => $sig_v1,
+		'X-GhostBill-Signature-Version' => 'v1',
+	),
+	$secret,
+	300,
+	true,
+	$now
+);
+gb_assert( 'v1' === $v1_ok['version'] && 'invoice.paid' === $v1_ok['event'], 'Legacy v1 accepted only when explicitly enabled' );
+
+// Header vs body event mismatch rejected.
+gb_assert_throws(
+	GhostBill_Webhook_Exception::class,
+	static function () use ( $raw_payload, $sig_v2, $timestamp, $delivery_id, $secret, $now ) {
+		GhostBill_Webhook_Verifier::verify(
+			$raw_payload,
+			array(
+				'X-GhostBill-Signature'         => $sig_v2,
+				'X-GhostBill-Signature-Version' => 'v2',
+				'X-GhostBill-Timestamp'         => $timestamp,
+				'X-GhostBill-Delivery-Id'       => $delivery_id,
+				'X-GhostBill-Event-Type'        => 'payment.detected',
+			),
+			$secret,
+			300,
+			false,
+			$now
+		);
+	},
+	'Mismatched X-GhostBill-Event-Type header rejected'
+);
+
+// --- 2. API client, currency conversion & security tests ---
+gb_assert( '0.25' === GhostBill_API_Client::convert_amount_to_xmr( '50.00', 'USD', array( 'usd' => 200.0, 'stale' => false ) ), 'USD to XMR conversion exact' );
+gb_assert( '0.5' === GhostBill_API_Client::convert_amount_to_xmr( '100', 'EUR', array( 'eur' => 200.0, 'stale' => false ) ), 'EUR to XMR conversion exact' );
+gb_assert( '1.25' === GhostBill_API_Client::convert_amount_to_xmr( '1.25000000', 'XMR', null ), 'Native XMR trimming works' );
+
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () {
+		GhostBill_API_Client::convert_amount_to_xmr( '50.00', 'USD', array( 'usd' => 200.0, 'stale' => true ) );
+	},
+	'Stale price feed fails closed'
+);
+
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () {
+		GhostBill_API_Client::convert_amount_to_xmr( '50.00', 'GBP', array( 'usd' => 200.0, 'stale' => false ) );
+	},
+	'Unsupported currency fails cleanly'
+);
+
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () {
+		GhostBill_API_Client::convert_amount_to_xmr( '0.00001', 'XMR', null );
+	},
+	'Sub-dust XMR amount rejected'
+);
+
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () {
+		new GhostBill_API_Client( 'ftp://ghostbill.internal', 'gb_test_abc' );
+	},
+	'Non-HTTP URL scheme rejected'
+);
+
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () {
+		$c = new GhostBill_API_Client(
+			'https://ghostbill.example',
+			'gb_test_abc',
+			10,
+			static fn() => array( 'status' => 200, 'body' => '{}' )
+		);
+		$c->get_invoice( '../merchants/me' );
+	},
+	'Path traversal in invoice ID rejected'
+);
+
+$captured = array();
+$mock_client = new GhostBill_API_Client(
+	'https://ghostbill.example/',
+	'gb_live_secret_token',
+	12,
+	static function ( string $method, string $url, array $headers, ?string $body ) use ( &$captured ) {
+		$captured = compact( 'method', 'url', 'headers', 'body' );
+		if ( '/v1/invoices' === parse_url( $url, PHP_URL_PATH ) ) {
+			return array(
+				'status' => 201,
+				'body'   => '{"id":"inv-100","address":"8' . str_repeat( '1', 94 ) . '","amount_xmr":"0.25","amount_atomic":250000000000,"expires_at":"2026-12-19T00:00:00Z","status":"pending"}',
+			);
+		}
+		return array( 'status' => 404, 'body' => '{}' );
+	}
+);
+$created = $mock_client->create_invoice( '0.25', 'WooCommerce #101', 3600, array( 'order_id' => '101' ) );
+gb_assert( 'inv-100' === $created['id'] && 'POST' === $captured['method'], 'create_invoice sends POST with parsed response' );
+gb_assert( 'Bearer gb_live_secret_token' === ( $captured['headers']['Authorization'] ?? '' ), 'Authorization Bearer header included' );
+gb_assert(
+	'https://pay.example.org/pay/inv-100' === GhostBill_API_Client::build_public_checkout_url( 'https://pay.example.org/', 'inv-100' ),
+	'Public checkout URL builder normalizes slash'
+);
+
+$redirect_client = new GhostBill_API_Client(
+	'https://ghostbill.example',
+	'gb_live_secret_token',
+	10,
+	static fn() => array( 'status' => 302, 'body' => '' )
+);
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () use ( $redirect_client ) {
+		$redirect_client->get_invoice( 'inv-100' );
+	},
+	'HTTP 3xx redirects are blocked explicitly'
+);
+
+// --- 3. Webhook handler order state machine tests ---
+$order = new MockOrder( 501 );
+
+// Mempool detected -> note only, remains pending & unpaid.
+$res_det = GhostBill_Webhook_Handler::process_verified_event(
+	$order,
+	array(
+		'event'       => 'payment.detected',
+		'delivery_id' => 'deliv-1',
+		'payload'     => array(
+			'event'   => 'payment.detected',
+			'invoice' => array( 'id' => 'inv-100' ),
+			'payment' => array( 'tx_hash' => 'tx_abc123', 'confirmations' => 0 ),
+		),
+	)
+);
+gb_assert( 'processed' === $res_det['status'] && ! $order->is_paid() && 'pending' === $order->get_status(), 'payment.detected keeps order pending' );
+gb_assert( 'tx_abc123' === $order->get_meta( '_ghostbill_tx_hash' ), 'payment.detected persists tx_hash' );
+
+// Invoice paid -> payment_complete() & processing.
+$res_paid = GhostBill_Webhook_Handler::process_verified_event(
+	$order,
+	array(
+		'event'       => 'invoice.paid',
+		'delivery_id' => 'deliv-2',
+		'payload'     => array(
+			'event'   => 'invoice.paid',
+			'invoice' => array( 'id' => 'inv-100' ),
+			'payment' => array( 'tx_hash' => 'tx_abc123', 'confirmations' => 10 ),
+		),
+	)
+);
+gb_assert( 'processed' === $res_paid['status'] && $order->is_paid() && 'processing' === $order->get_status(), 'invoice.paid marks order paid' );
+
+// Duplicate delivery -> ignored with zero new notes.
+$note_count_before = count( $order->notes );
+$res_dup = GhostBill_Webhook_Handler::process_verified_event(
+	$order,
+	array(
+		'event'       => 'invoice.paid',
+		'delivery_id' => 'deliv-2',
+		'payload'     => array(
+			'event'   => 'invoice.paid',
+			'invoice' => array( 'id' => 'inv-100' ),
+		),
+	)
+);
+gb_assert( 'duplicate' === $res_dup['status'] && count( $order->notes ) === $note_count_before, 'Duplicate delivery ID is idempotent' );
+
+// Late invoice.expired on paid order must NOT cancel paid order.
+$res_exp_paid = GhostBill_Webhook_Handler::process_verified_event(
+	$order,
+	array(
+		'event'       => 'invoice.expired',
+		'delivery_id' => 'deliv-3',
+		'payload'     => array(
+			'event'   => 'invoice.expired',
+			'invoice' => array( 'id' => 'inv-100' ),
+		),
+	)
+);
+gb_assert( 'processing' === $order->get_status(), 'invoice.expired does not cancel an already-paid order' );
+
+// Chain reorg -> places order on-hold with alert.
+$res_reorg = GhostBill_Webhook_Handler::process_verified_event(
+	$order,
+	array(
+		'event'       => 'invoice.reverted',
+		'delivery_id' => 'deliv-4',
+		'payload'     => array(
+			'event'   => 'invoice.reverted',
+			'invoice' => array( 'id' => 'inv-100' ),
+		),
+	)
+);
+gb_assert( 'on-hold' === $order->get_status() && str_contains( end( $order->notes ), 'REORG ALERT' ), 'invoice.reverted moves order to on-hold' );
+
+// Pending order expiration -> cancelled.
+$pending_order = new MockOrder( 502 );
+GhostBill_Webhook_Handler::process_verified_event(
+	$pending_order,
+	array(
+		'event'       => 'invoice.expired',
+		'delivery_id' => 'deliv-5',
+		'payload'     => array(
+			'event'   => 'invoice.expired',
+			'invoice' => array( 'id' => 'inv-200' ),
+		),
+	)
+);
+gb_assert( 'cancelled' === $pending_order->get_status(), 'invoice.expired cancels unpaid pending order' );
+
+// Partial payment -> on-hold.
+$partial_order = new MockOrder( 503 );
+GhostBill_Webhook_Handler::process_verified_event(
+	$partial_order,
+	array(
+		'event'       => 'invoice.partially_paid',
+		'delivery_id' => 'deliv-6',
+		'payload'     => array(
+			'event'   => 'invoice.partially_paid',
+			'invoice' => array( 'id' => 'inv-300' ),
+		),
+	)
+);
+gb_assert( 'on-hold' === $partial_order->get_status() && ! $partial_order->is_paid(), 'invoice.partially_paid sets order on-hold' );
+
+// Overpaid -> paid + surplus note; orphaned -> on-hold reorg alert; Unix timestamp v2.
+$over_order = new MockOrder( 504 );
+GhostBill_Webhook_Handler::process_verified_event(
+	$over_order,
+	array(
+		'event'       => 'invoice.overpaid',
+		'delivery_id' => 'deliv-7',
+		'payload'     => array(
+			'event'   => 'invoice.overpaid',
+			'invoice' => array( 'id' => 'inv-400' ),
+			'payment' => array( 'tx_hash' => 'tx_over_1' ),
+		),
+	)
+);
+gb_assert( $over_order->is_paid() && str_contains( end( $over_order->notes ), 'overpaid' ), 'invoice.overpaid marks order paid with note' );
+
+$orphan_order = new MockOrder( 505 );
+$orphan_order->payment_complete( 'tx_orig' );
+GhostBill_Webhook_Handler::process_verified_event(
+	$orphan_order,
+	array(
+		'event'       => 'payment.orphaned',
+		'delivery_id' => 'deliv-8',
+		'payload'     => array(
+			'event'   => 'payment.orphaned',
+			'invoice' => array( 'id' => 'inv-500' ),
+		),
+	)
+);
+gb_assert( 'on-hold' === $orphan_order->get_status() && str_contains( end( $orphan_order->notes ), 'REORG ALERT' ), 'payment.orphaned halts paid order on-hold' );
+
+$epoch_ts  = (string) ( $now - 5 );
+$epoch_sig = hash_hmac( 'sha256', "{$epoch_ts}.{$delivery_id}.{$raw_payload}", $secret );
+$epoch_ok  = GhostBill_Webhook_Verifier::verify(
+	$raw_payload,
+	array(
+		'X-GhostBill-Signature'         => $epoch_sig,
+		'X-GhostBill-Signature-Version' => 'v2',
+		'X-GhostBill-Timestamp'         => $epoch_ts,
+		'X-GhostBill-Delivery-Id'       => $delivery_id,
+	),
+	$secret,
+	300,
+	false,
+	$now
+);
+gb_assert( 'v2' === $epoch_ok['version'], 'v2 accepts integer Unix epoch timestamps' );
+
+echo "\nSummary: {$passed} passed, {$failed} failed.\n";
+exit( $failed > 0 ? 1 : 0 );

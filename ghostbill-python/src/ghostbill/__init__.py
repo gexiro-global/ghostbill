@@ -1,7 +1,8 @@
-"""Official Python SDK for the GhostBill payment API."""
+"""Official Python SDK for the GhostBill self-hosted Monero billing API."""
 
 from __future__ import annotations
 
+from . import webhooks
 from ._version import __version__
 from .async_client import AsyncGhostBill
 from .client import GhostBill
@@ -46,4 +47,5 @@ __all__ = [
     "WebhookSignatureError",
     "WebhookTimestampError",
     "__version__",
+    "webhooks",
 ]

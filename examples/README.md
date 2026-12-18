@@ -33,3 +33,13 @@ Handled safety guarantees:
 - Enforces `tolerance_seconds=300` replay protection
 - Deduplicates retries via `X-GhostBill-Delivery-Id`
 - Handles both fulfillment (`invoice.paid`, `invoice.overpaid`) and automatic chain reorganization revocation (`invoice.reverted`, `payment.orphaned`)
+
+## 3. Node.js Webhook Receiver (`@gexiro/ghostbill 0.1.0`)
+
+```bash
+npm install https://github.com/gexiro-global/ghostbill/releases/download/node-sdk-v0.1.0/gexiro-ghostbill-0.1.0.tgz
+export GHOSTBILL_WEBHOOK_SECRET="whsec_..."
+node examples/node_webhook_receiver.mjs
+```
+
+Zero third-party dependencies (`node:http` + `@gexiro/ghostbill`): buffers raw bytes directly from the stream, verifies `X-GhostBill-Signature` (`v2`) in constant time with replay tolerance (`300s`), and deduplicates repeated deliveries by `X-GhostBill-Delivery-Id`.

@@ -104,6 +104,21 @@ jobs:
           find integrations/whmcs -name '*.php' -exec php -l {} +
           php integrations/whmcs/tests/run_tests.php
 
+
+  node-sdk-test:
+    name: Node.js SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Node.js runtime and run SDK tests
+        run: |
+          node -v
+          npm --prefix ghostbill-node test
+          node --check examples/node_webhook_receiver.mjs
+
   test:
     name: Build, Migrate & Test
     runs-on: ubuntu-latest

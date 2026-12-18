@@ -6,6 +6,14 @@ All notable changes to GhostBill are documented in this file.
 
 ### Added
 
+- Added official zero-dependency Node.js / TypeScript SDK under `ghostbill-node/` (`@gexiro/ghostbill` `0.1.0`, tag `node-sdk-v0.1.0`, `Apache-2.0`) covering all GhostBill API namespaces, cursor pagination, idempotent retries, `redirect: 'manual'` 3xx protection, TypeScript declarations (`.d.ts`), constant-time `webhooks.constructEvent()` (`v2`/`v1`), runnable `examples/node_webhook_receiver.mjs`, and 13 `node --test` suites
+- Added `Node.js SDK Tests` CI job in `.github/workflows/ci.yml` (`npm --prefix ghostbill-node test`)
+- Updated `docs/SECURITY-AUDIT.md` with `@gexiro/ghostbill 0.1.0` static analysis, TypeScript declaration verification, and live E2E evidence
+
+## [whmcs-v0.1.0] - 2026-12-18
+
+### Added
+
 - Added official WHMCS Monero Gateway module (`integrations/whmcs/ghostbill-whmcs/`, tag `whmcs-v0.1.0`, `Apache-2.0`) featuring HMAC-signed checkout launch (`checkout.php`), authoritative invoice verification (`callback/ghostbill.php`), fail-closed `USD`/`EUR`/`XMR` price conversion, cURL redirect isolation (`CURLOPT_FOLLOWLOCATION = false`), chain reorg alerts, and 32 PHP CLI unit tests
 - Added `WHMCS Module Tests` CI job in `.github/workflows/ci.yml` (`php -l` and PHP unit suite)
 - Updated `docs/SECURITY-AUDIT.md` with Etap B7 (WooCommerce `0.1.0`) and Etap B8 (WHMCS `0.1.0`) SAST, unit, and Docker E2E verification coverage

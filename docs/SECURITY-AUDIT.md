@@ -1,6 +1,6 @@
 # GhostBill Security Audit & Verification Summary
 
-**Baseline:** `v1.3-rc4` (`main` + `ghostbill-python 0.2.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
+**Baseline:** `v1.3-rc4` (`main` + `ghostbill-python 0.2.0` + `woocommerce-v0.1.0` + `whmcs-v0.1.0` + `node-sdk-v0.1.0`)
 **Repository:** [https://github.com/gexiro-global/ghostbill](https://github.com/gexiro-global/ghostbill)
 **Audit Date:** 2026-12-18
 
@@ -15,6 +15,7 @@ This report summarizes source-level static analysis, dependency/secret scanning,
 - **Python SDK (`ghostbill-python/src/`)** - Synchronous (`GhostBill`), asynchronous (`AsyncGhostBill`), and HMAC-SHA256 webhook verification module (`ghostbill.webhooks`)
 - **WooCommerce Plugin (`integrations/woocommerce/ghostbill-woocommerce/`, `0.1.0`, `GPL-3.0-or-later`)** - Classic & Block Checkout, HPOS CRUD, WP REST webhook verifier, redirect-blocked HTTP client
 - **WHMCS Module (`integrations/whmcs/ghostbill-whmcs/`, `0.1.0`, `Apache-2.0`)** - HMAC-signed checkout launcher, `GET /v1/invoices/{id}` authoritative callback processor, cURL redirect isolation
+- **Node.js / TypeScript SDK (`ghostbill-node/`, `0.1.0`, `Apache-2.0`)** - Zero-dep ESM client, strict `redirect: 'manual'` 3xx protection, TypeScript `.d.ts` definitions, `webhooks.constructEvent()` `v2`/`v1` verifier, and `examples/node_webhook_receiver.mjs`
 - **Production Runtime Controls** - Container isolation, Redis authentication, network egress proxy, and disabled OpenAPI exposure (`DEBUG=false`)
 
 Out of scope for this report: upstream Monero `monerod`/`monero-wallet-rpc` binaries, third-party hosting environments, and static website marketing pages (`ghostbill.org`).
@@ -39,6 +40,8 @@ All checks below ran cleanly after the `ghostbill-python 0.2.0` upgrade on 2026-
 | WooCommerce Unit & E2E Lab | `php integrations/woocommerce/tests/run_tests.php` + Docker `WordPress 7.1.3` / `WooCommerce 11.4.1` HPOS lab | PASS (`32` unit + live E2E) | Real checkout conversion, Block registry, Apache REST `v2` webhook state machine & reorg hold |
 | WHMCS AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/php --config p/security-audit --config p/secrets integrations/whmcs` | PASS (`0` findings) | All gateway, signer, cURL client, callback & test PHP files |
 | WHMCS Unit & E2E Lab | `php integrations/whmcs/tests/run_tests.php` + Docker Apache/PHP `8.3` WHMCS harness + `ghostbill-backend` | PASS (`32` unit + live E2E) | Tamper check, `checkout.php` `303`, authoritative status guard, `addInvoicePayment`, duplicate & reorg handling |
+| Node.js/TS AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/javascript --config p/typescript --config p/security-audit --config p/secrets ghostbill-node examples/node_webhook_receiver.mjs` | PASS (`0` findings) | `126` rules across `12` JS/TS/JSON files |
+| Node.js/TS SDK Tests & E2E | `npm --prefix ghostbill-node test` + `tsc --noEmit` + Docker live E2E | PASS (`13` unit tests + live E2E) | Covers 34 endpoints, `redirect: 'manual'`, idempotent retries, TypeScript types & webhook receiver |
 | Full Container E2E CI | `.github/workflows/ci.yml` (`Build, Migrate & Test`) | Automated on PR/main | Clean PostgreSQL 16 + Redis 7 + Alembic migration + `tests/wave5` |
 
 ---

@@ -4,6 +4,13 @@ All notable changes to GhostBill are documented in this file.
 
 ## [Unreleased]
 
+## [node-sdk-v0.1.1] - 2026-12-18
+
+### Changed
+
+- Prepared `@gexiro/ghostbill` `0.1.1` for live npm OIDC Trusted Publishing (`publishConfig.access = "public"`, `bugs` URL, `VERSION = "0.1.1"`, and primary `npm install @gexiro/ghostbill` documentation)
+- Hardened `.github/workflows/publish-node-sdk.yml` for native npm OIDC Trusted Publishing (`node-version: "24"`, removed `registry-url` `.npmrc` placeholder token injection, logged upgraded `npm --version`)
+
 ## [sdk-v0.2.1] - 2026-12-18
 
 ### Changed

@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose an enhancement for GhostBill API, CLI, or Python SDK
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What operational or integration gap does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Expected API shape, CLI flags, or SDK behavior while keeping non-custodial boundaries intact.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Scope Alignment
+      options:
+        - label: Compatible with AGPL-3.0 open-core architecture (no spend-key handling on server)
+          required: true

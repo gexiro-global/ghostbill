@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/gexiro-global/ghostbill/security/advisories/new
+    about: Do not report security vulnerabilities publicly. Submit a private GitHub Security Advisory or review https://ghostbill.org/security.
+  - name: Security Policy & Threat Model
+    url: https://ghostbill.org/security
+    about: Non-custodial architecture details and coordinated vulnerability disclosure policy.

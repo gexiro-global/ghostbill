@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report reproducible unexpected behavior in the API core, CLI, or Python SDK
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: Clear summary of the unexpected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, API payloads, or pytest snippet (redact any keys/addresses).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: GhostBill Version / Tag
+      placeholder: v1.3-rc4
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Docker Compose version, Python version, monero-wallet-rpc version.
+    validations:
+      required: false

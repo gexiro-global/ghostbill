@@ -36,7 +36,7 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
 
     Only deletes invoices in terminal states (expired, cancelled).
     Related invoice_addresses are cascade-deleted by FK.
-    Invoices with payments are NOT deleted (payments NEVER deleted).
+    Invoices with payments or active webhook delivery logs are NOT deleted.
     """
     cutoff = datetime.now(timezone.utc) - timedelta(hours=INVOICE_RETENTION_HOURS)
 
@@ -49,12 +49,14 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
                 LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
                 LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
                 LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
+                LEFT JOIN webhook_deliveries wd ON wd.invoice_id = i.id
                 WHERE i.status IN ('expired', 'cancelled')
                 AND i.updated_at < :cutoff
                 AND p.id IS NULL
                 AND sp.id IS NULL
                 AND sre.id IS NULL
                 AND s.id IS NULL
+                AND wd.id IS NULL
                 ORDER BY i.id
                 LIMIT :batch_size
             )
@@ -70,12 +72,14 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
                 LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
                 LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
                 LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
+                LEFT JOIN webhook_deliveries wd ON wd.invoice_id = i.id
                 WHERE i.status IN ('expired', 'cancelled')
                 AND i.updated_at < :cutoff
                 AND p.id IS NULL
                 AND sp.id IS NULL
                 AND sre.id IS NULL
                 AND s.id IS NULL
+                AND wd.id IS NULL
                 ORDER BY i.id
                 LIMIT :batch_size
             )
@@ -138,8 +142,8 @@ async def run_retention_cleanup() -> None:
     """Execute one retention cleanup cycle."""
     async with async_session() as db:
         try:
-            invoices_deleted = await _cleanup_expired_invoices(db)
             webhooks_deleted = await _cleanup_webhook_logs(db)
+            invoices_deleted = await _cleanup_expired_invoices(db)
             audit_deleted = await _cleanup_audit_logs(db)
             await db.commit()
 

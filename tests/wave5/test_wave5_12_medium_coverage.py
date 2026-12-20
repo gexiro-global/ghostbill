@@ -131,13 +131,14 @@ async def test_retention_cycle_purges_expired_webhook_before_invoice(monkeypatch
     monkeypatch.setattr("app.tasks.data_retention.async_session", _test_session_factory)
     old_ts = datetime.now(timezone.utc) - timedelta(days=35)
     inv_old = await create_test_invoice(db_session, service_merchant["merchant_id"], status=InvoiceStatus.expired)
-    await db_session.execute(update(Invoice).where(Invoice.id == inv_old.id).values(updated_at=old_ts))
+    inv_id = inv_old.id
+    await db_session.execute(update(Invoice).where(Invoice.id == inv_id).values(updated_at=old_ts))
     wh_id = uuid.uuid4()
     db_session.add(
         WebhookDelivery(
             id=wh_id,
             merchant_id=service_merchant["merchant_id"],
-            invoice_id=inv_old.id,
+            invoice_id=inv_id,
             event_type="invoice.expired",
             payload={"event": "invoice.expired"},
             url="https://example.com/webhook",
@@ -153,6 +154,6 @@ async def test_retention_cycle_purges_expired_webhook_before_invoice(monkeypatch
     wh_row = (
         await db_session.execute(select(WebhookDelivery.id).where(WebhookDelivery.id == wh_id))
     ).scalar_one_or_none()
-    inv_row = (await db_session.execute(select(Invoice.id).where(Invoice.id == inv_old.id))).scalar_one_or_none()
+    inv_row = (await db_session.execute(select(Invoice.id).where(Invoice.id == inv_id))).scalar_one_or_none()
     assert wh_row is None
     assert inv_row is None

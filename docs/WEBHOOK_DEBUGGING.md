@@ -1,6 +1,6 @@
 # GhostBill Webhook Debugging Guide
 
-**Applies to:** v1.3.1.
+**Applies to:** General Availability releases (webhook `v2` protocol).
 **Audience:** merchants and backend integrators implementing or debugging webhook receivers; operators diagnosing delivery problems.
 **Scope:** delivery lifecycle, signature verification, idempotency, retries, dead-letter queue, and event-specific handling.
 
@@ -41,7 +41,7 @@ Never paste production secrets, full bodies, or `X-GhostBill-Signature` values i
 
 GhostBill posts JSON to your `webhook_url` for every event your merchant has subscribed to. Source of truth: `backend/app/services/webhook_payloads.py` and `backend/app/services/webhook_service.py`.
 
-**Constants (v1.3.1):**
+**Constants:**
 
 | Constant | Value | Source |
 |---|---|---|
@@ -52,7 +52,7 @@ GhostBill posts JSON to your `webhook_url` for every event your merchant has sub
 | Content-Type | `application/json` | `webhook_service.py` |
 | User-Agent | `GhostBill-Webhook/1.0` | `webhook_service.py` |
 
-**Event registry (22 events in v1.3.1):**
+**Event registry (22 events):**
 
 * `payment.detected`, `payment.confirmed`, `payment.orphaned`
 * `invoice.paid`, `invoice.expired`, `invoice.partially_paid`, `invoice.overpaid`, `invoice.late_paid`, `invoice.exception_payment`, `invoice.reverted`
@@ -132,7 +132,7 @@ All examples assume:
 
 ### 4.1. Python
 
-> **Recommended (`ghostbill-python >= 0.2.0`):** Use `ghostbill.webhooks.construct_event(raw_body, request.headers, secret, tolerance_seconds=300)` (see [examples/fastapi_webhook_receiver.py](../examples/fastapi_webhook_receiver.py)). Manual stdlib verification below is shown for zero-dependency reference.
+> **Recommended (`ghostbill` Python SDK):** Use `ghostbill.webhooks.construct_event(raw_body, request.headers, secret, tolerance_seconds=300)` (see [examples/fastapi_webhook_receiver.py](../examples/fastapi_webhook_receiver.py)). Manual stdlib verification below is shown for zero-dependency reference.
 
 ```python
 import hmac
@@ -176,7 +176,7 @@ def verify_ghostbill_signature(
 
 ### 4.2. Node.js
 
-> **Recommended (`@gexiro/ghostbill >= 0.1.0`):** Use `webhooks.constructEvent({ payload: rawBodyBuffer, headers: req.headers, secret, toleranceSeconds: 300 })` (see [examples/node_webhook_receiver.mjs](../examples/node_webhook_receiver.mjs)). Manual stdlib verification below is shown for zero-dependency reference.
+> **Recommended (`@gexiro/ghostbill` Node.js SDK):** Use `webhooks.constructEvent({ payload: rawBodyBuffer, headers: req.headers, secret, toleranceSeconds: 300 })` (see [examples/node_webhook_receiver.mjs](../examples/node_webhook_receiver.mjs)). Manual stdlib verification below is shown for zero-dependency reference.
 
 ```javascript
 const crypto = require("crypto");

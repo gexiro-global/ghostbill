@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 
 def test_top_level_imports() -> None:
     import ghostbill
@@ -14,9 +16,11 @@ def test_top_level_imports() -> None:
 def test_version_string() -> None:
     import ghostbill
     from ghostbill import __version__
+    from ghostbill._version import __version__ as raw_version
 
-    assert __version__ == "0.2.2"
-    assert __version__ in ghostbill.__version__
+    assert re.fullmatch(r"\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.]+)?", __version__)
+    assert __version__ == raw_version
+    assert __version__ == ghostbill.__version__
 
 
 def test_events_module_importable() -> None:

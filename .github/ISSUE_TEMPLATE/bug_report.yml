@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: GhostBill Version / Tag
-      placeholder: v1.3.0
+      placeholder: vX.Y.Z (from /health or git describe --tags)
     validations:
       required: true
   - type: textarea

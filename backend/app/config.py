@@ -1,11 +1,28 @@
-from pydantic import model_validator
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
+from pathlib import Path
+
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
+
+
+def _default_app_version() -> str:
+    """Resolve app version from installed package metadata, repo VERSION file, or dev fallback."""
+    try:
+        return package_version("ghostbill-backend")
+    except PackageNotFoundError:
+        version_file = Path(__file__).resolve().parents[2] / "VERSION"
+        if version_file.is_file():
+            text = version_file.read_text(encoding="utf-8").strip()
+            if text:
+                return text
+        return "0.0.0-dev"
 
 
 class Settings(BaseSettings):
     # App
     app_name: str = "GhostBill"
-    app_version: str = "1.3.1"
+    app_version: str = Field(default_factory=_default_app_version)
     app_env: str = "production"
     debug: bool = False
     secret_key: str = ""

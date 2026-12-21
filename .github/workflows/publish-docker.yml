@@ -6,7 +6,7 @@
 # generates verifiable SLSA Build Provenance attestations.
 #
 # Verify any published tag locally:
-#   gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:1.3.0 --owner gexiro-global
+#   gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:latest --owner gexiro-global
 # =============================================================================
 
 name: Publish Container Image (GHCR)

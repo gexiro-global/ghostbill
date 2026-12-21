@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   AuthenticationError,
   ConflictError,
@@ -11,7 +12,10 @@ import {
   ValidationError,
 } from './errors.js';
 
-export const VERSION = '0.1.2';
+const { version: PKG_VERSION } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+);
+export const VERSION = PKG_VERSION;
 
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'DELETE']);

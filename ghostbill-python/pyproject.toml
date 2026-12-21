@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghostbill"
-version = "0.2.2"
+dynamic = ["version"]
 description = "Official Python SDK for GhostBill, a privacy-first non-custodial Monero payment processor."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,6 +45,9 @@ Changelog = "https://github.com/gexiro-global/ghostbill/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "ghostbill._version.__version__" }
 
 [tool.setuptools.package-data]
 ghostbill = ["py.typed"]

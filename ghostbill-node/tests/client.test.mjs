@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -24,7 +25,11 @@ function jsonResponse(data, status = 200, headers = {}) {
 
 describe('GhostBill Client', () => {
   it('exposes SDK version and validates baseUrl schemes', () => {
-    assert.equal(VERSION, '0.1.2');
+    const pkg = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    );
+    assert.match(VERSION, /^\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.]+)?$/);
+    assert.equal(VERSION, pkg.version);
     assert.throws(() => new GhostBill({ baseUrl: '' }), ValidationError);
     assert.throws(() => new GhostBill({ baseUrl: 'ftp://ghostbill.example' }), ValidationError);
     const client = new GhostBill({ baseUrl: 'https://pay.example.org/' });

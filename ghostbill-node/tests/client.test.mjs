@@ -24,7 +24,7 @@ function jsonResponse(data, status = 200, headers = {}) {
 
 describe('GhostBill Client', () => {
   it('exposes SDK version and validates baseUrl schemes', () => {
-    assert.equal(VERSION, '0.1.1');
+    assert.equal(VERSION, '0.1.2');
     assert.throws(() => new GhostBill({ baseUrl: '' }), ValidationError);
     assert.throws(() => new GhostBill({ baseUrl: 'ftp://ghostbill.example' }), ValidationError);
     const client = new GhostBill({ baseUrl: 'https://pay.example.org/' });

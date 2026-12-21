@@ -1,8 +1,8 @@
 # GhostBill Merchant Cookbook
 
-**Version:** v1.3.0
+**Version:** v1.3.1
 **Audience:** merchants integrating GhostBill into checkout, billing, or e-commerce platforms.
-**Status:** General Availability (`v1.3.0`). Verify every endpoint against the deployed [API reference](./API.md) before going live.
+**Status:** General Availability (`v1.3.1`). Verify every endpoint against the deployed [API reference](./API.md) before going live.
 
 This cookbook is task-oriented: it shows complete end-to-end flows you can copy, adapt, and run. For the full endpoint reference see [`API.md`](./API.md). For webhook event schemas and signature verification helpers see [`WEBHOOKS.md`](./WEBHOOKS.md).
 
@@ -434,7 +434,7 @@ That's the full flow. Everything else (subscriptions, prepayments, DLQ, analytic
 
 When you're ready to integrate, read [`API.md`](./API.md) for the complete endpoint catalog and [`WEBHOOKS.md`](./WEBHOOKS.md) for verification snippets in Python and Node.
 
-### Python SDK (`ghostbill 0.2.1` on PyPI) Quick Equivalent
+### Python SDK (`ghostbill 0.2.2` on PyPI) Quick Equivalent
 
 For Python applications, the `ghostbill` SDK handles auth headers, cursor parameters, retries, and HMAC-SHA256 `v2` verification directly. See runnable templates in [`examples/merchant_quickstart.py`](../examples/merchant_quickstart.py) and [`examples/fastapi_webhook_receiver.py`](../examples/fastapi_webhook_receiver.py):
 
@@ -455,7 +455,7 @@ For WordPress and WooCommerce merchants (`8.0+`, HPOS, and Block Checkout), inst
 
 For WHMCS (`8.x+`, PHP `8.1+`) hosting and VPN providers, install the drop-in `modules/` package from [`integrations/whmcs/ghostbill-whmcs/`](../integrations/whmcs/ghostbill-whmcs/README.md) or download `ghostbill-whmcs-0.1.0.zip` from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases). Invoice viewing uses an HMAC-signed launch token (`checkout.php`) to allocate GhostBill subaddresses strictly on checkout submission, and `modules/gateways/callback/ghostbill.php` verifies `HMAC-SHA256 v2` signatures alongside an authoritative `GET /v1/invoices/{id}` confirmation before crediting balances.
 
-### Node.js / TypeScript SDK (`@gexiro/ghostbill 0.1.1`) Quick Equivalent
+### Node.js / TypeScript SDK (`@gexiro/ghostbill 0.1.2`) Quick Equivalent
 
 For Node.js (`>=20`) or TypeScript services, install `@gexiro/ghostbill` (`npm install @gexiro/ghostbill`, `Apache-2.0`, zero runtime dependencies) and see [`examples/node_webhook_receiver.mjs`](../examples/node_webhook_receiver.mjs):
 

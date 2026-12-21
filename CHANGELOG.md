@@ -4,6 +4,26 @@ All notable changes to GhostBill are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-21
+
+### Security & Hardening
+
+- Prevented `webhook_deliveries` foreign-key violations during expired-invoice cleanup in `data_retention.py` (#23)
+- Fixed shared Docker/Tor gateway IP `172.23.0.1` bypass across `EXEMPT_IPS` and `TRUSTED_PROXIES`, enabled `GROWTH` / `ENTERPRISE` rate tiers, enforced DNS-resolved SSRF checks on webhook URLs, hashed stored license/webhook secrets, bound view-key AES-256-GCM AAD to `merchant_id`, and moved wallet-auth nonces to atomic operations (#24)
+- Released Redis task leases immediately via shared connection pool in `detection_helpers.py`, fixed CLI Tor proxy scheme (`socks5h://`) and duplicate `Server` headers, configured CodeQL workflow, pinned CI toolchain actions, upgraded `tests/wave2..4` source assertions to behavioral checks, and documented non-CASP EU AMLR/CRA regulatory scope (#24, #25)
+
+## [sdk-v0.2.2] - 2026-12-21
+
+### Fixed
+
+- Fixed webhook payload `event` field verification in `ghostbill.webhooks` alongside explicit `allow_legacy_v1` downgrade protection and exception/reorg event parity tests (`ghostbill-python 0.2.2`)
+
+## [node-sdk-v0.1.2] - 2026-12-21
+
+### Fixed
+
+- Refined `errors.js` / `errors.d.ts` declaration parity under strict TypeScript checking (`@gexiro/ghostbill 0.1.2`)
+
 ## [node-sdk-v0.1.1] - 2026-12-18
 
 ### Changed

@@ -1,6 +1,6 @@
 {
   "name": "@gexiro/ghostbill",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Zero-dependency official Node.js & TypeScript SDK for GhostBill non-custodial Monero payment processing",
   "type": "module",
   "license": "Apache-2.0",

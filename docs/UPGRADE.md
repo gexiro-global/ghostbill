@@ -1,6 +1,6 @@
 # GhostBill Upgrade Guide
 
-**Applies to:** v1.3.0 and later (including upgrades from v1.3-rc4 / v1.3-rc3).
+**Applies to:** v1.3.1 and later (including upgrades from v1.3.0 / v1.3-rc4 / v1.3-rc3).
 **Audience:** self-hosted operators and merchants upgrading their GhostBill deployment.
 **Scope:** safe upgrade and rollback procedures for Docker Compose and source-checkout deployments.
 

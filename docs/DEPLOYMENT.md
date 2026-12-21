@@ -1,6 +1,6 @@
 # GhostBill Deployment
 
-GhostBill `v1.3.0` is published for production self-hosting (General Availability).
+GhostBill `v1.3.1` is published for production self-hosting (General Availability).
 
 For safety, this public repository documents the CI/test path first. Production deployment requires careful handling of wallet files, Monero node configuration, secrets, backups, and network exposure.
 
@@ -18,8 +18,8 @@ cp .env.test.example .env.test
 Signed multi-architecture container images (`linux/amd64` and `linux/arm64`) with an attached OCI SBOM and SLSA Build Provenance attestation are published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/gexiro-global/ghostbill:1.3.0
-gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:1.3.0 --owner gexiro-global
+docker pull ghcr.io/gexiro-global/ghostbill:1.3.1
+gh attestation verify oci://ghcr.io/gexiro-global/ghostbill:1.3.1 --owner gexiro-global
 ```
 
 ## Production notes

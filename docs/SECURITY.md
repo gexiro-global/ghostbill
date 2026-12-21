@@ -16,6 +16,7 @@ GhostBill is designed with a **privacy-first, non-custodial** architecture. This
 - [Data Retention Policy](#data-retention-policy)
 - [Audit Logging](#audit-logging)
 - [Infrastructure Hardening](#infrastructure-hardening)
+- [Regulatory Scope & Non-CASP Architecture](#regulatory-scope--non-casp-architecture)
 - [Security Audit Checklist](#security-audit-checklist)
 - [Responsible Disclosure](#responsible-disclosure)
 
@@ -314,6 +315,15 @@ Audit logging is **asynchronous** - events are dispatched via `asyncio.create_ta
 | Resource limits | Memory and CPU limits per container |
 | Read-only filesystems | Where possible |
 | No privileged mode | All containers run unprivileged |
+
+---
+
+## Regulatory Scope & Non-CASP Architecture
+
+- **Non-custodial software (EU AMLR Regulation (EU) 2024/1624 Art. 79):** GhostBill is self-hosted accounting and billing software distributed without custodial wallets, hosted escrow, or fiat/crypto conversion services. Merchants run nodes and view-only wallet RPC on their own infrastructure while retaining offline spend keys.
+- **Supply-chain provenance (EU CRA Regulation (EU) 2024/2847):** Public container images (`ghcr.io/gexiro-global/ghostbill`) ship with SPDX SBOMs and Sigstore SLSA build provenance attestations, supported by RFC 9116 disclosure channels (`https://ghostbill.org/.well-known/security.txt`).
+- **Deterministic runtime (EU AI Act Regulation (EU) 2024/1689 Art. 50):** GhostBill core, workers, CLI, SDKs, and checkout plugins contain zero AI or ML components (`HAS_AI=false`).
+- **Tax and statutory invoicing:** GhostBill tracks Monero invoice state transitions and signed webhook confirmations; statutory tax invoicing remains the responsibility of the merchant ERP, WHMCS, or WooCommerce system.
 
 ---
 

@@ -1,8 +1,8 @@
 # GhostBill Security Audit & Verification Summary
 
-**Baseline:** `v1.3.0` GA (`main` + `ghostbill 0.2.1` (`PyPI`) + `@gexiro/ghostbill 0.1.1` (`npm`, Sigstore SLSA Provenance) + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
+**Baseline:** `v1.3.1` (`main` + `ghostbill 0.2.2` (`PyPI`) + `@gexiro/ghostbill 0.1.2` (`npm`, Sigstore SLSA Provenance) + `woocommerce-v0.1.0` + `whmcs-v0.1.0`)
 **Repository:** [https://github.com/gexiro-global/ghostbill](https://github.com/gexiro-global/ghostbill)
-**Audit Date:** 2026-12-18
+**Audit Date:** 2026-12-21
 
 ---
 
@@ -24,25 +24,25 @@ Out of scope for this report: upstream Monero `monerod`/`monero-wallet-rpc` bina
 
 ## 2. Automated Static Analysis & Test Results
 
-All checks below ran cleanly after the `ghostbill 0.2.1` (`PyPI`) upgrade on 2026-12-18:
+Post-hardening verification across PR #24 (`be6adaa`) and release `v1.3.1` (`2026-12-21`):
 
 | Check | Tool / Command | Result | Scope & Notes |
 |---|---|---|---|
 | Linting (Backend & CLI) | `ruff check --config backend/pyproject.toml backend/app/ cli/` | PASS (`0` issues) | `ruff 0.15.12`, strict `E/F/W/I/B/UP` + Unicode checks |
 | Formatting (Backend & CLI) | `ruff format --check --config backend/pyproject.toml backend/app/ cli/` | PASS (`68` files) | Deterministic formatting across backend & CLI |
-| Linting (Python SDK) | `ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`0` issues) | Covers `ghostbill 0.2.1` (`PyPI`) and full SDK test suite |
+| Linting (Python SDK) | `ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`0` issues) | Covers `ghostbill 0.2.2` (`PyPI`) and full SDK test suite |
 | Formatting (Python SDK) | `ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/` | PASS (`19` files) | Clean formatting and ASCII hygiene (`RUF001-003`) |
 | SAST Security Scan | `bandit -q -ll -r backend/app cli ghostbill-python/src` | PASS (`0` findings) | `bandit 1.9.4`, medium/high severity filter (`-ll`) |
 | AST / Secret Rule Scan | `semgrep scan --config p/python --config p/security-audit --config p/secrets` | PASS (`0` true positives) | `semgrep 1.182.1`, `0` errors; `2` triaged false positives (see Section 3) |
-| Python SDK Tests | `pytest ghostbill-python/tests -v` | PASS (`54` passed) | Zero-network `httpx.MockTransport` + webhook `v2`/`v1` verification |
-| Backend Domain Tests | `PYTHONPATH=backend pytest tests/wave3a tests/wave3b tests/wave4 -q` | PASS (`48` passed) | Pure service/domain logic, state transitions, and guards |
+| Python SDK Tests | `pytest ghostbill-python/tests -v` | PASS (`55` passed) | Zero-network `httpx.MockTransport` + webhook `v2`/`v1` verification |
+| Backend Behavioral Tests | `PYTHONPATH=backend pytest tests/wave2 tests/wave3a tests/wave3b tests/wave4 --noconftest -q` | PASS (`70` passed) | Behavioral domain logic, exception redaction, state transitions, and SSRF/XFF guards |
 | WooCommerce AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/php --config p/javascript --config p/security-audit --config p/secrets integrations/woocommerce` | PASS (`0` findings) | `142` rules across `10` PHP & JS files |
 | WooCommerce Unit & E2E Lab | `php integrations/woocommerce/tests/run_tests.php` + Docker `WordPress 7.1.3` / `WooCommerce 11.4.1` HPOS lab | PASS (`32` unit + live E2E) | Real checkout conversion, Block registry, Apache REST `v2` webhook state machine & reorg hold |
 | WHMCS AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/php --config p/security-audit --config p/secrets integrations/whmcs` | PASS (`0` findings) | All gateway, signer, cURL client, callback & test PHP files |
 | WHMCS Unit & E2E Lab | `php integrations/whmcs/tests/run_tests.php` + Docker Apache/PHP `8.3` WHMCS harness + `ghostbill-backend` | PASS (`32` unit + live E2E) | Tamper check, `checkout.php` `303`, authoritative status guard, `addInvoicePayment`, duplicate & reorg handling |
 | Node.js/TS AST & Secrets Scan | `semgrep scan --no-git-ignore --config p/javascript --config p/typescript --config p/security-audit --config p/secrets ghostbill-node examples/node_webhook_receiver.mjs` | PASS (`0` findings) | `126` rules across `12` JS/TS/JSON files |
 | Node.js/TS SDK Tests & E2E | `npm --prefix ghostbill-node test` + `tsc --noEmit` + Docker live E2E | PASS (`13` unit tests + live E2E) | Covers 34 endpoints, `redirect: 'manual'`, idempotent retries, TypeScript types & webhook receiver |
-| Full Container E2E CI | `.github/workflows/ci.yml` (`Build, Migrate & Test`) | Automated on PR/main | Clean PostgreSQL 16 + Redis 7 + Alembic migration + `tests/wave5` |
+| Full Container E2E CI | `.github/workflows/ci.yml` (`Build, Migrate & Test`) | PASS (`69` passed in `wave5`, `9/9` CI green incl. CodeQL) | Clean PostgreSQL 16 + Redis 7 + Alembic migration + live task lease/security tests |
 
 ---
 

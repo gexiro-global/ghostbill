@@ -1,6 +1,6 @@
 # ghostbill
 
-Official Python SDK (`0.2.1`) for the self-hosted [GhostBill](https://ghostbill.org) Monero billing engine.
+Official Python SDK (`0.2.2`) for the self-hosted [GhostBill](https://ghostbill.org) Monero billing engine.
 
 - Synchronous (`GhostBill`) and asynchronous (`AsyncGhostBill`) HTTP clients over `httpx`
 - Automatic retry/backoff on `429` (`Retry-After`) and idempotent `502`/`503`/`504` / transport failures
@@ -10,12 +10,12 @@ Official Python SDK (`0.2.1`) for the self-hosted [GhostBill](https://ghostbill.
 
 ## Installation
 
-Install from [PyPI](https://pypi.org/project/ghostbill/), [GitHub Release `sdk-v0.2.1`](https://github.com/gexiro-global/ghostbill/releases/tag/sdk-v0.2.1), or a local checkout:
+Install from [PyPI](https://pypi.org/project/ghostbill/), [GitHub Release `sdk-v0.2.2`](https://github.com/gexiro-global/ghostbill/releases/tag/sdk-v0.2.2), or a local checkout:
 
 ```bash
 pip install ghostbill
 # Or pin exact version:
-pip install ghostbill==0.2.1
+pip install ghostbill==0.2.2
 # Or from a local checkout:
 pip install -e ./ghostbill-python
 ```

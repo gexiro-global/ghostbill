@@ -1,4 +1,4 @@
-"""Minimal end-to-end merchant quickstart using ghostbill 0.2.1."""
+"""Minimal end-to-end merchant quickstart using ghostbill 0.2.2."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # GhostBill Merchant Examples
 
-Runnable integration templates built against `ghostbill 0.2.1`.
+Runnable integration templates built against `ghostbill 0.2.2`.
 
 ## Install SDK
 
@@ -9,7 +9,7 @@ Install from PyPI (`ghostbill`) or directly from the repository:
 ```bash
 pip install ghostbill
 # Or pin exact version:
-pip install ghostbill==0.2.1
+pip install ghostbill==0.2.2
 # Or from a local checkout:
 pip install -e ./ghostbill-python
 ```
@@ -36,7 +36,7 @@ Handled safety guarantees:
 - Deduplicates retries via `X-GhostBill-Delivery-Id`
 - Handles both fulfillment (`invoice.paid`, `invoice.overpaid`) and automatic chain reorganization revocation (`invoice.reverted`, `payment.orphaned`)
 
-## 3. Node.js Webhook Receiver (`@gexiro/ghostbill 0.1.1`)
+## 3. Node.js Webhook Receiver (`@gexiro/ghostbill 0.1.2`)
 
 ```bash
 npm install @gexiro/ghostbill

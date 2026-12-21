@@ -1,6 +1,6 @@
 # GhostBill Troubleshooting Guide
 
-**Version:** v1.3.0
+**Version:** v1.3.1
 **Audience:** merchants integrating GhostBill, and operators self-hosting an instance.
 **Scope:** diagnosing common issues and safely recovering. For sensitive disclosures (security bugs that should not be public) follow [`SECURITY.md`](./SECURITY.md) instead of this guide.
 
@@ -64,7 +64,7 @@ Expected fields:
 
 * `status` - `"healthy"` when the app started successfully.
 * `app` - application name.
-* `version` - e.g. `"1.3.0"`. Mismatch between this and the version you deployed often indicates a stale container or a missing env var.
+* `version` - e.g. `"1.3.1"`. Mismatch between this and the version you deployed often indicates a stale container or a missing env var.
 * `detection.last_scanned_height` - last block GhostBill scanned.
 * `detection.last_sweep_at` - ISO timestamp of the last detection sweep.
 * `detection.blocks_behind` - difference between daemon height and last scanned. Should be `0` in steady state.

@@ -1,6 +1,6 @@
 # GhostBill Upgrade Guide
 
-**Applies to:** v1.3.1 and later (including upgrades from v1.3.0 / v1.3-rc4 / v1.3-rc3).
+**Applies to:** General Availability releases (see [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases) for release tags).
 **Audience:** self-hosted operators and merchants upgrading their GhostBill deployment.
 **Scope:** safe upgrade and rollback procedures for Docker Compose and source-checkout deployments.
 
@@ -92,10 +92,10 @@ git fetch --all --tags
 git log --oneline -10
 
 # 3. Read CHANGELOG for the target tag BEFORE checkout
-git show v1.3.0:CHANGELOG.md | head -40
+git show <target-tag>:CHANGELOG.md | head -40
 
 # 4. Checkout (or merge main) to the target tag
-git checkout v1.3.0
+git checkout <target-tag>
 # OR for the moving main branch on a staging host:
 # git pull origin main
 
@@ -143,7 +143,7 @@ cp .env /opt/ghostbill-backups/env_pre-upgrade_$(date +%Y%m%d_%H%M)
 
 # Checkout the target tag/commit
 git fetch --all --tags
-git checkout v1.3.0
+git checkout <target-tag>
 
 # Optional: run the local CI gate on a staging clone
 bash scripts/ci-test.sh
@@ -196,7 +196,7 @@ If a migration fails mid-way:
 
 Review your `.env` against `.env.example` after every upgrade. Common fields that may change between releases:
 
-* `APP_VERSION` - must match the deployed code. The repo includes `scripts/bump-version.sh` for keeping `VERSION`, `pyproject.toml`, `config.py`, `.env.example`, and `.env` aligned.
+* `APP_VERSION` (optional override) - by default GhostBill resolves `version` dynamically from installed `ghostbill-backend` package metadata (or repo-root `VERSION`). Leave `APP_VERSION` unset in `.env` unless you intentionally override it; `scripts/bump-version.sh` keeps `VERSION` and `backend/pyproject.toml` aligned on release.
 * `REDIS_PASSWORD` and `REDIS_URL` - if Redis authentication is enabled in the compose file, your `.env` must include the password in `REDIS_URL`: `redis://:<password>@<host>:<port>/0`.
 * `WALLET_RPC_HOST` - the address backend uses to reach `wallet-rpc`. Must remain reachable only from inside the Docker network, never from the public internet.
 * `CONFIRMATION_THRESHOLD` - default `10`. Changing this changes when invoices transition to `paid`.
@@ -373,7 +373,7 @@ When a new version is published:
 | Webhook signature failures on merchant side | Merchant verifier reads parsed JSON instead of raw body | Reproduce against a stored delivery body | Always verify against raw bytes; use `compare_digest` |
 | Duplicate webhook events post-restart | Normal retry behavior | `X-GhostBill-Delivery-Id` in logs | Deduplicate on delivery ID |
 | `alembic upgrade head` errors | Conflicting schema state, missing dependency | `alembic current`, error output | Restore DB from Section 2 backup, open sanitized issue |
-| `/health` `version` shows old version | Stale container, `.env` `APP_VERSION` not updated, or build skipped | `git log -1`, `grep APP_VERSION .env` | `docker compose build backend && docker compose up -d` |
+| `/health` `version` shows old version | Stale container, build skipped, or pinned `APP_VERSION` override in `.env` | `git log -1`, `grep APP_VERSION .env` | Unset `APP_VERSION` in `.env` and run `docker compose build backend && docker compose up -d` |
 | pytest cache permission warning during CI | Non-root container cannot write to `/app/.pytest_cache` | n/a | Non-blocking; tests still pass. Tracked as a separate cosmetic backlog item. |
 
 ---

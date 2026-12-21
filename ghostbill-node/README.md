@@ -1,4 +1,4 @@
-# `@gexiro/ghostbill` (`0.1.2`)
+# `@gexiro/ghostbill`
 
 Official zero-dependency Node.js (`>=20`) and TypeScript SDK for **GhostBill** non-custodial Monero (`XMR`) payment processing and recurring billing.
 
@@ -12,10 +12,10 @@ Official zero-dependency Node.js (`>=20`) and TypeScript SDK for **GhostBill** n
 npm install @gexiro/ghostbill
 ```
 
-Or install directly from the GitHub Release tarball:
+Or pin the latest release explicitly:
 
 ```bash
-npm install https://github.com/gexiro-global/ghostbill/releases/download/node-sdk-v0.1.2/gexiro-ghostbill-0.1.2.tgz
+npm install @gexiro/ghostbill@latest
 ```
 
 ---

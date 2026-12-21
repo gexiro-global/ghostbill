@@ -1,6 +1,5 @@
 # GhostBill API Reference
 
-**Version:** v1.3.1
 **Base URL:** `http://127.0.0.1:8013` (clearnet) or `http://<onion>.onion` (Tor)  
 **Content-Type:** `application/json`
 
@@ -191,7 +190,7 @@ curl http://127.0.0.1:8013/health
 {
   "status": "healthy",
   "app": "GhostBill",
-  "version": "1.3.1",
+  "version": "<app-version>",
   "detection": {
     "last_sweep_at": "2026-12-18T10:00:00Z",
     "blocks_behind": 0,

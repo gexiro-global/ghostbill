@@ -64,3 +64,11 @@ backend.bak_*
 *.bak_*
 frontend/
 .env.test
+
+# Local RPC/backup artifacts
+.monerod.rpc
+.wallet.pass
+.wallet.rpc
+db-backups/
+wallet-backups/
+backups/

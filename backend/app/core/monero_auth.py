@@ -111,14 +111,27 @@ async def validate_nonce(redis: Redis, nonce: str, address: str) -> tuple[bool, 
         (valid, error_message)
     """
     redis_key = f"{NONCE_PREFIX}{nonce}"
+    lua_consume = (
+        "local v = redis.call('GET', KEYS[1]); "
+        "if not v then return 0 end; "
+        "if v ~= ARGV[1] then return -1 end; "
+        "redis.call('DEL', KEYS[1]); "
+        "return 1"
+    )
 
-    stored_address = await redis.get(redis_key)
-
-    if stored_address is None:
+    if callable(getattr(redis, "eval", None)):
+        status_code = await redis.eval(lua_consume, 1, redis_key, address)
+        if int(status_code) == 1:
+            return True, ""
+        if int(status_code) == -1:
+            logger.warning("Nonce address mismatch for %s...%s", address[:8], address[-6:])
+            return False, "Nonce not bound to this address"
         return False, "Nonce expired or already used"
 
+    stored_address = await redis.get(redis_key)
+    if stored_address is None:
+        return False, "Nonce expired or already used"
     stored_address = stored_address.decode("utf-8") if isinstance(stored_address, bytes) else stored_address
-
     if stored_address != address:
         logger.warning(
             "Nonce address mismatch: expected %s...%s, got %s...%s",
@@ -128,7 +141,6 @@ async def validate_nonce(redis: Redis, nonce: str, address: str) -> tuple[bool, 
             address[-6:],
         )
         return False, "Nonce not bound to this address"
-
     await redis.delete(redis_key)
     return True, ""
 

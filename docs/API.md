@@ -46,8 +46,8 @@ Authorization: Bearer <api_key>
 
 | Environment | Format | Example |
 |-------------|--------|--------|
-| Live | `gb_live_<hex32>` | `gb_live_aaaa1111bbbb2222cccc3333dddd4444` |
-| Test | `gb_test_<hex32>` | `gb_test_eeee5555ffff6666aaaa7777bbbb8888` |
+| Live | `gb_live_<hex64>` | `gb_live_aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff6666aaaa7777bbbb8888` |
+| Test | `gb_test_<hex64>` | `gb_test_eeee5555ffff6666aaaa7777bbbb8888cccc1111dddd2222eeee3333ffff4444` |
 
 **Key storage:**
 - Keys are shown **once** at creation - store them securely

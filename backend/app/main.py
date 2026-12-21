@@ -56,7 +56,7 @@ logging.basicConfig(
 )
 setup_log_redaction()
 
-_INTERNAL_IPS = {"127.0.0.1", "::1", "172.17.0.1", "172.23.0.1"}
+_INTERNAL_IPS = {"127.0.0.1", "::1"}
 
 
 def _require_internal_authorization(request: Request) -> None:
@@ -186,7 +186,10 @@ async def trigger_renewal(request: Request, subscription_id: str | None = None):
         from app.services.subscription_exceptions import SkipRenewalError
         from app.services.subscription_renewal import _create_renewal_invoice
 
-        sub_uuid = uuid.UUID(subscription_id)
+        try:
+            sub_uuid = uuid.UUID(subscription_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid subscription_id UUID.")
         async with get_session() as db:
             stmt = (
                 select(Subscription)

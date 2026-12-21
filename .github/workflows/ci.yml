@@ -28,11 +28,11 @@ jobs:
       - name: Install lint and static analysis tools
         run: pip install "ruff==0.17.3" "bandit==1.9.4"
 
-      - name: ruff check (backend & CLI)
-        run: ruff check --config backend/pyproject.toml backend/app/ cli/
+      - name: ruff check (backend, CLI & wave5 tests)
+        run: ruff check --config backend/pyproject.toml backend/app/ cli/ tests/conftest.py tests/wave5/
 
-      - name: ruff format (backend & CLI)
-        run: ruff format --check --config backend/pyproject.toml backend/app/ cli/
+      - name: ruff format (backend, CLI & wave5 tests)
+        run: ruff format --check --config backend/pyproject.toml backend/app/ cli/ tests/conftest.py tests/wave5/
 
       - name: ruff check (Python SDK)
         run: ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/

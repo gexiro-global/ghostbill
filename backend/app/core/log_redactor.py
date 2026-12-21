@@ -17,10 +17,20 @@ from typing import Pattern
 
 # Compiled redaction patterns (order matters - most specific first)
 REDACTION_RULES: list[tuple[Pattern[str], str]] = [
-    # GhostBill API keys: gb_live_<32hex> or gb_test_<32hex>
+    # GhostBill API keys: gb_live_<hex> or gb_test_<hex> (32-64 hex chars)
     (
-        re.compile(r"gb_(live|test)_[a-fA-F0-9]{32}"),
+        re.compile(r"gb_(live|test)_[a-fA-F0-9]{32,64}"),
         "[REDACTED_APIKEY]",
+    ),
+    # GhostBill Dashboard session tokens: gbs_<hex>
+    (
+        re.compile(r"gbs_[a-fA-F0-9]{32,64}"),
+        "[REDACTED_SESSION]",
+    ),
+    # GhostBill license keys: gbl_<tier>_<hex>
+    (
+        re.compile(r"gbl_[a-z]+_[a-fA-F0-9]{32,64}"),
+        "[REDACTED_LICENSE]",
     ),
     # Monero primary address (starts with 4, 95 chars base58)
     (

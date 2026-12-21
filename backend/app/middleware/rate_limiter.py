@@ -30,11 +30,11 @@ logger = logging.getLogger(__name__)
 # Paths exempt from rate limiting
 EXEMPT_PATHS = {"/health", "/docs", "/openapi.json"}
 
-# IPs exempt from rate limiting (localhost + Docker bridge gateways)
-EXEMPT_IPS = {"127.0.0.1", "::1", "172.17.0.1", "172.23.0.1"}
+# IPs exempt from rate limiting (loopback only; Docker bridges carry external/Tor traffic)
+EXEMPT_IPS = {"127.0.0.1", "::1"}
 
-# Proxies allowed to supply X-Forwarded-For. Direct clients are never trusted.
-TRUSTED_PROXIES = {"127.0.0.1", "::1", "172.17.0.1", "172.18.0.1", "172.19.0.1", "172.23.0.1"}
+# Proxies allowed to supply X-Forwarded-For (local loopback reverse proxy only).
+TRUSTED_PROXIES = {"127.0.0.1", "::1"}
 
 # Public API paths - higher rate limit, no auth required
 PUBLIC_API_PATTERN = re.compile(
@@ -100,7 +100,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         response_headers = ip_result.headers()
         # If Bearer auth present, check merchant limit before route execution.
         auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer gb_"):
+        if auth_header.startswith(("Bearer gb_", "Bearer gbs_")):
             api_key = auth_header[7:]
             merchant_identifier = get_identifier_for_key(api_key)
             merchant_limiter = self._get_merchant_limiter(redis)
@@ -144,7 +144,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
             return f"pub:{client_ip}", RateTier.PUBLIC_API
 
         auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer gb_"):
+        if auth_header.startswith(("Bearer gb_", "Bearer gbs_")):
             api_key = auth_header[7:]
             identifier = get_identifier_for_key(api_key)
             tier = getattr(request.state, "rate_tier", None)

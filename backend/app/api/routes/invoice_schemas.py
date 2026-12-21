@@ -1,6 +1,8 @@
 """Invoice Pydantic schemas - request and response models."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.api.routes.subscription_schemas import validate_metadata_value
 
 # Request schemas
 
@@ -28,6 +30,13 @@ class InvoiceCreateRequest(BaseModel):
         default=None,
         description="Merchant-defined metadata (JSONB)",
     )
+
+    @field_validator("metadata")
+    @classmethod
+    def validate_metadata(cls, value: dict | None) -> dict | None:
+        if value is not None:
+            validate_metadata_value(value)
+        return value
 
 
 # Response schemas

@@ -1,6 +1,7 @@
-"""Detection engine helpers - Redis height tracking, model loaders, constants."""
+"""Payment detection engine helpers: Redis checkpoint, health metrics, task lease, DB loaders."""
 
 import logging
+import secrets
 from typing import Any
 
 import redis.asyncio as aioredis
@@ -8,30 +9,27 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.config import settings
 from app.db.models import Invoice, Merchant
+from app.dependencies import get_redis
 
 logger = logging.getLogger(__name__)
 
-# Constants
+SCAN_INTERVAL: int = 30
+DEEP_SCAN_INTERVAL: int = 3600
+DEEP_SCAN_BLOCKS: int = 100
+REORG_BUFFER: int = 10
 
-SCAN_INTERVAL: int = 30  # seconds between regular scans
-DEEP_SCAN_INTERVAL: int = 3600  # seconds between deep scans (1 hour)
-DEEP_SCAN_BLOCKS: int = 100  # how far back deep scan goes
-REORG_BUFFER: int = 10  # Scan N blocks back for reorg safety
-
-REDIS_HEIGHT_KEY: str = "ghostbill:last_scanned_height"
+REDIS_HEIGHT_KEY: str = "ghostbill:detection:last_scanned_height"
 REDIS_LAST_SWEEP_KEY: str = "ghostbill:detection:last_sweep_at"
 REDIS_BLOCKS_BEHIND_KEY: str = "ghostbill:detection:blocks_behind"
 LEASE_KEY_PREFIX: str = "ghostbill:lease:"
 
-
-# Redis Helpers
+_RELEASE_LEASE_LUA = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0"
 
 
 async def _get_redis() -> aioredis.Redis:
-    """Get Redis connection. Uses settings.redis_dsn which respects REDIS_PASSWORD."""
-    return aioredis.from_url(settings.redis_dsn, decode_responses=True)
+    """Return the shared Redis client for the running event loop."""
+    return await get_redis()
 
 
 async def get_last_scanned_height() -> int:
@@ -39,7 +37,6 @@ async def get_last_scanned_height() -> int:
     try:
         r = await _get_redis()
         val = await r.get(REDIS_HEIGHT_KEY)
-        await r.aclose()
         return int(val) if val else 0
     except Exception:
         logger.warning("Failed to read last_scanned_height from Redis, starting from 0")
@@ -51,7 +48,6 @@ async def save_last_scanned_height(height: int) -> None:
     try:
         r = await _get_redis()
         await r.set(REDIS_HEIGHT_KEY, str(height))
-        await r.aclose()
     except Exception:
         logger.warning("Failed to save last_scanned_height to Redis")
 
@@ -66,32 +62,43 @@ async def save_health_metrics(current_height: int, last_scanned: int) -> None:
         blocks_behind = max(0, current_height - last_scanned)
         await r.set(REDIS_LAST_SWEEP_KEY, now_iso)
         await r.set(REDIS_BLOCKS_BEHIND_KEY, str(blocks_behind))
-        await r.aclose()
     except Exception:
         logger.warning("Failed to save detection health metrics")
 
 
-async def acquire_task_lease(task_name: str, ttl_seconds: int, redis_client: Any | None = None) -> bool:
-    """Acquire a short Redis lease for one background task iteration.
+async def acquire_task_lease(task_name: str, ttl_seconds: int, redis_client: Any | None = None) -> str | None:
+    """Acquire a tokenized Redis lease for one background task iteration.
 
-    Uses SET NX EX so only one process performs a given task iteration. The
-    process memory boundary is already trusted for GhostBill secrets; Redis is
-    the coordination boundary for multi-worker background tasks.
+    Uses SET NX EX with a random ownership token so only the owner can
+    release the lease in its finally block before the next interval.
     """
     r = redis_client or await _get_redis()
-    close_client = redis_client is None
+    token = secrets.token_hex(16)
     try:
-        acquired = await r.set(f"{LEASE_KEY_PREFIX}{task_name}", "1", ex=ttl_seconds, nx=True)
-        return bool(acquired)
+        acquired = await r.set(f"{LEASE_KEY_PREFIX}{task_name}", token, ex=ttl_seconds, nx=True)
+        return token if acquired else None
     except Exception:
         logger.warning("Failed to acquire Redis lease for %s", task_name)
+        return None
+
+
+async def release_task_lease(task_name: str, token: str | None, redis_client: Any | None = None) -> bool:
+    """Release a Redis task lease only if the stored value matches token."""
+    if not token:
         return False
-    finally:
-        if close_client:
-            try:
-                await r.aclose()
-            except Exception:
-                pass
+    r = redis_client or await _get_redis()
+    key = f"{LEASE_KEY_PREFIX}{task_name}"
+    try:
+        if callable(getattr(r, "eval", None)):
+            deleted = await r.eval(_RELEASE_LEASE_LUA, 1, key, token)
+            return bool(deleted)
+        if await r.get(key) == token:
+            await r.delete(key)
+            return True
+        return False
+    except Exception:
+        logger.warning("Failed to release Redis lease for %s", task_name)
+        return False
 
 
 async def get_health_metrics() -> dict:
@@ -101,7 +108,6 @@ async def get_health_metrics() -> dict:
         height = await r.get(REDIS_HEIGHT_KEY)
         last_sweep = await r.get(REDIS_LAST_SWEEP_KEY)
         blocks_behind = await r.get(REDIS_BLOCKS_BEHIND_KEY)
-        await r.aclose()
         return {
             "last_scanned_height": int(height) if height else None,
             "last_sweep_at": last_sweep,
@@ -110,9 +116,6 @@ async def get_health_metrics() -> dict:
     except Exception:
         logger.warning("Failed to read detection health metrics")
         return {"last_scanned_height": None, "last_sweep_at": None, "blocks_behind": None}
-
-
-# Model Loaders
 
 
 async def load_merchant(db: AsyncSession, merchant_id) -> Merchant | None:

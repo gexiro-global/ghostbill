@@ -9,6 +9,7 @@ POST /v1/merchants/me/webhook-secret - Regenerate webhook secret (auth required)
 
 import logging
 import re
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,6 +25,7 @@ from app.core.security import (
     generate_webhook_secret,
     hash_api_key,
 )
+from app.core.tor_proxy import tor_proxy
 from app.db.models import ApiKey, Merchant
 from app.db.session import get_db
 
@@ -195,14 +197,23 @@ async def register_merchant(
             detail="A merchant with this Monero address already exists.",
         )
 
-    # Encrypt view key with AES-256-GCM before storing
-    encrypted_view_key = encrypt_view_key(body.view_key)
+    if body.webhook_url:
+        url_valid, url_error = tor_proxy.validate_webhook_url(body.webhook_url)
+        if not url_valid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=url_error or "Invalid webhook URL.",
+            )
+
+    merchant_id = uuid.uuid4()
+    encrypted_view_key = encrypt_view_key(body.view_key, merchant_id=str(merchant_id))
 
     # Generate webhook secret
     webhook_secret = generate_webhook_secret()
 
     # Create merchant
     merchant = Merchant(
+        id=merchant_id,
         name=body.name,
         email=body.email,
         monero_address=body.primary_address,
@@ -290,7 +301,16 @@ async def update_me(
         merchant.email = body.email
         changed_fields.append("email")
     if body.webhook_url is not None:
-        merchant.webhook_url = body.webhook_url
+        if body.webhook_url:
+            url_valid, url_error = tor_proxy.validate_webhook_url(body.webhook_url)
+            if not url_valid:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=url_error or "Invalid webhook URL.",
+                )
+            merchant.webhook_url = body.webhook_url
+        else:
+            merchant.webhook_url = None
         changed_fields.append("webhook_url")
     # Prepay discount plans
     if body.prepay_plans is not None:

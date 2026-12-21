@@ -130,7 +130,7 @@ GhostBill uses standard, well-audited cryptographic primitives. No custom crypto
 |--------|-----------|---------|
 | Merchant view keys | AES-256-GCM | Unique 12-byte nonce per encryption (`os.urandom`); master key from `MASTER_ENCRYPTION_KEY` env var |
 | API keys | bcrypt | Cost factor >= 12; only hash stored, plaintext shown once at creation |
-| Database fields | PostgreSQL encrypted connection | TLS between application and database |
+| Database transport | Isolated Docker internal network | Local private bridge (enable TLS via `DATABASE_URL` for remote hosts) |
 
 ### Signatures & Authentication
 
@@ -160,8 +160,8 @@ GhostBill supports two authentication methods:
 
 Used for programmatic access. Keys are prefixed for easy identification:
 
-- `gb_live_<hex32>` - production environment
-- `gb_test_<hex32>` - test environment
+- `gb_live_<hex64>` - production environment (32 random bytes)
+- `gb_test_<hex64>` - test environment (32 random bytes)
 
 Keys are looked up by prefix (first 16 chars stored in `key_prefix`: e.g. `gb_live_` + 8 hex chars), then verified against the bcrypt hash. This avoids a full-table scan on every request.
 
@@ -183,7 +183,7 @@ The auth middleware automatically detects the token type (`gb_live_`/`gb_test_` 
 
 ## Rate Limiting
 
-All endpoints (except exempt `/health`, `/docs`, `/openapi.json` and internal bridge IPs) are rate-limited using Redis sliding windows (60s IP/key-tier window plus per-merchant `write` 120/min and `read` 300/min buckets).
+All endpoints (except exempt `/health`, `/docs`, `/openapi.json` and loopback) are rate-limited using Redis sliding windows (60s IP/key-tier window plus per-merchant `write` 120/min and `read` 300/min buckets).
 
 | Tier | Scope | Limit (60s window) |
 |------|-------|--------------------|

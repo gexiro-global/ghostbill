@@ -6,7 +6,7 @@ Endpoints:
     DELETE /v1/api-keys/{id}   - revoke (soft delete: is_active=false)
 
 All endpoints require Bearer auth (merchant scope).
-Key format: gb_live_<hex32> / gb_test_<hex32>.
+Key format: gb_live_<hex64> / gb_test_<hex64>.
 Storage: bcrypt hash in DB (cost >= 12).
 """
 

@@ -39,6 +39,7 @@ from app.tasks.detection_helpers import (
     acquire_task_lease,
     get_last_scanned_height,
     load_merchant,
+    release_task_lease,
     save_health_metrics,
     save_last_scanned_height,
 )
@@ -154,84 +155,82 @@ async def detection_engine_loop() -> None:
     last_deep_scan = datetime.now(timezone.utc)
 
     while True:
+        lease_token: str | None = None
         try:
-            if not await acquire_task_lease("detection_engine", SCAN_INTERVAL * 2):
-                await asyncio.sleep(SCAN_INTERVAL)
-                continue
+            lease_token = await acquire_task_lease("detection_engine", SCAN_INTERVAL * 2)
+            if lease_token:
+                rpc = get_monero_rpc()
+                current_height: int | None = None
+                try:
+                    current_height = await rpc.get_height()
+                except (MoneroRPCConnectionError, MoneroRPCError) as exc:
+                    logger.warning("Detection engine: cannot get height: %s", exc)
 
-            rpc = get_monero_rpc()
+                if current_height is not None:
+                    last_scanned = await get_last_scanned_height()
 
-            try:
-                current_height = await rpc.get_height()
-            except (MoneroRPCConnectionError, MoneroRPCError) as exc:
-                logger.warning("Detection engine: cannot get height: %s", exc)
-                await asyncio.sleep(SCAN_INTERVAL)
-                continue
+                    checkpoint_to_save: int | None = None
+                    scanned_height_for_health = last_scanned
 
-            last_scanned = await get_last_scanned_height()
+                    async with async_session() as db:
+                        # Regular scan
+                        if current_height > last_scanned:
+                            # Reorg safety buffer: re-scan 10 blocks back
+                            scan_from = max(last_scanned - REORG_BUFFER, 0)
+                            processed = await _scan_transfers(
+                                db,
+                                min_height=scan_from,
+                                max_height=current_height,
+                                label="regular",
+                            )
 
-            checkpoint_to_save: int | None = None
-            scanned_height_for_health = last_scanned
+                            if processed > 0:
+                                logger.info(
+                                    "Regular scan: %d payments, height %d->%d (buffer: %d)",
+                                    processed,
+                                    last_scanned,
+                                    current_height,
+                                    REORG_BUFFER,
+                                )
 
-            async with async_session() as db:
-                # Regular scan
-                if current_height > last_scanned:
-                    # Reorg safety buffer: re-scan 10 blocks back
-                    scan_from = max(last_scanned - REORG_BUFFER, 0)
-                    processed = await _scan_transfers(
-                        db,
-                        min_height=scan_from,
-                        max_height=current_height,
-                        label="regular",
-                    )
+                            checkpoint_to_save = current_height
 
-                    if processed > 0:
-                        logger.info(
-                            "Regular scan: %d payments, height %d->%d (buffer: %d)",
-                            processed,
-                            last_scanned,
-                            current_height,
-                            REORG_BUFFER,
-                        )
+                        # Deep scan (every 1h)
+                        now = datetime.now(timezone.utc)
+                        elapsed = (now - last_deep_scan).total_seconds()
 
-                    checkpoint_to_save = current_height
+                        if elapsed >= DEEP_SCAN_INTERVAL:
+                            deep_from = max(current_height - DEEP_SCAN_BLOCKS, 0)
+                            processed = await _scan_transfers(
+                                db,
+                                min_height=deep_from,
+                                max_height=current_height,
+                                label="deep",
+                            )
 
-                # Deep scan (every 1h)
-                now = datetime.now(timezone.utc)
-                elapsed = (now - last_deep_scan).total_seconds()
+                            if processed > 0:
+                                logger.info(
+                                    "Deep scan: %d payments, height %d->%d",
+                                    processed,
+                                    deep_from,
+                                    current_height,
+                                )
 
-                if elapsed >= DEEP_SCAN_INTERVAL:
-                    deep_from = max(current_height - DEEP_SCAN_BLOCKS, 0)
-                    processed = await _scan_transfers(
-                        db,
-                        min_height=deep_from,
-                        max_height=current_height,
-                        label="deep",
-                    )
+                            last_deep_scan = now
 
-                    if processed > 0:
-                        logger.info(
-                            "Deep scan: %d payments, height %d->%d",
-                            processed,
-                            deep_from,
-                            current_height,
-                        )
+                        # Update confirmations
+                        confirmed = await update_unconfirmed(db)
+                        if confirmed > 0:
+                            logger.info("Confirmation update: %d payments confirmed", confirmed)
 
-                    last_deep_scan = now
+                        await db.commit()
 
-                # Update confirmations
-                confirmed = await update_unconfirmed(db)
-                if confirmed > 0:
-                    logger.info("Confirmation update: %d payments confirmed", confirmed)
+                    if checkpoint_to_save is not None:
+                        await save_last_scanned_height(checkpoint_to_save)
+                        scanned_height_for_health = checkpoint_to_save
 
-                await db.commit()
-
-            if checkpoint_to_save is not None:
-                await save_last_scanned_height(checkpoint_to_save)
-                scanned_height_for_health = checkpoint_to_save
-
-            # Save health metrics after successful commit and checkpoint.
-            await save_health_metrics(current_height, scanned_height_for_health)
+                    # Save health metrics after successful commit and checkpoint.
+                    await save_health_metrics(current_height, scanned_height_for_health)
 
         except asyncio.CancelledError:
             logger.info("Detection engine shutting down")
@@ -239,5 +238,8 @@ async def detection_engine_loop() -> None:
 
         except Exception:
             logger.exception("Detection engine cycle error")
+
+        finally:
+            await release_task_lease("detection_engine", lease_token)
 
         await asyncio.sleep(SCAN_INTERVAL)

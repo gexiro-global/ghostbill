@@ -6,7 +6,7 @@ export class GhostBillConnectionError extends GhostBillError {}
 
 export class GhostBillTimeoutError extends GhostBillError {}
 
-export interface GhostBillAPIErrorOptions {
+export interface GhostBillAPIErrorOptions extends ErrorOptions {
   statusCode?: number;
   detail?: string | null;
   payload?: unknown;

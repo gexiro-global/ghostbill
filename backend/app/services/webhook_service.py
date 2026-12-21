@@ -32,7 +32,9 @@ from app.services.webhook_payloads import (
     JITTER_MIN,
     MAX_ATTEMPTS,
     VALID_EVENTS,
+    build_invoice_exception_payment_payload,
     build_invoice_payload,
+    build_invoice_reverted_payload,
     build_payment_payload,
     build_subscription_payload,
     calculate_next_retry,
@@ -102,7 +104,11 @@ class WebhookService:
         """Queue webhook deliveries for payment/invoice events."""
         deliveries = []
         for event_type in events:
-            if event_type.startswith("payment.") and payment is not None:
+            if event_type == "invoice.exception_payment" and payment is not None:
+                payload = build_invoice_exception_payment_payload(invoice, payment)
+            elif event_type == "invoice.reverted":
+                payload = build_invoice_reverted_payload(invoice)
+            elif event_type.startswith("payment.") and payment is not None:
                 payload = build_payment_payload(payment, invoice)
             else:
                 payload = build_invoice_payload(invoice)

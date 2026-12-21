@@ -11,7 +11,7 @@ import logging
 from redis.asyncio import Redis
 
 from app.services.price_feed import PriceFeedService
-from app.tasks.detection_helpers import acquire_task_lease
+from app.tasks.detection_helpers import acquire_task_lease, release_task_lease
 
 logger = logging.getLogger(__name__)
 
@@ -30,27 +30,29 @@ async def price_updater_loop(redis: Redis) -> None:
     logger.info("Price updater started (interval: %ds)", POLL_INTERVAL_SECONDS)
 
     while True:
+        lease_token: str | None = None
         try:
-            if not await acquire_task_lease("price_updater", LEASE_TTL_SECONDS, redis_client=redis):
-                await asyncio.sleep(POLL_INTERVAL_SECONDS)
-                continue
+            lease_token = await acquire_task_lease("price_updater", LEASE_TTL_SECONDS, redis_client=redis)
+            if lease_token:
+                result = await service.update_price()
+                source = result.get("source", "unknown")
+                usd = result.get("usd")
+                stale = result.get("stale", False)
 
-            result = await service.update_price()
-            source = result.get("source", "unknown")
-            usd = result.get("usd")
-            stale = result.get("stale", False)
-
-            if usd is not None:
-                logger.info(
-                    "Price updated: $%.2f (source: %s, stale: %s)",
-                    usd,
-                    source,
-                    stale,
-                )
-            else:
-                logger.warning("Price update returned null (source: %s)", source)
+                if usd is not None:
+                    logger.info(
+                        "Price updated: $%.2f (source: %s, stale: %s)",
+                        usd,
+                        source,
+                        stale,
+                    )
+                else:
+                    logger.warning("Price update returned null (source: %s)", source)
 
         except Exception:
             logger.exception("Price updater error (will retry next cycle)")
+
+        finally:
+            await release_task_lease("price_updater", lease_token, redis_client=redis)
 
         await asyncio.sleep(POLL_INTERVAL_SECONDS)

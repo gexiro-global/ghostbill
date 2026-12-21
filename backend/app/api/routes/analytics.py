@@ -39,7 +39,7 @@ async def revenue(
     merchant: Merchant = Depends(get_current_merchant),
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
-    period: str = Query(default="30d", regex="^(7d|30d|90d|1y)$"),
+    period: str = Query(default="30d", pattern="^(7d|30d|90d|1y)$"),
 ):
     """Revenue over time (confirmed payments, grouped by day)."""
     return await get_revenue(db, redis, merchant.id, period)

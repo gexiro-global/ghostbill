@@ -18,6 +18,7 @@ If GHOSTBILL_TOR_ONLY=true:
 """
 
 import logging
+import socket
 from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlparse
@@ -75,19 +76,43 @@ class TorProxy:
         if self._tor_only and not is_onion:
             return False, "TOR_ONLY mode: only .onion webhook URLs accepted"
         if not is_onion:
+            hostname = parsed.hostname.rstrip(".").lower()
+            if hostname in {"localhost"} or hostname.endswith((".localhost", ".local", ".internal")):
+                return False, "Webhook URL must not target local or internal hostnames"
             try:
-                host_ip = ip_address(parsed.hostname)
+                host_ip = ip_address(hostname)
             except ValueError:
                 host_ip = None
-            if host_ip is not None and (
-                host_ip.is_private
-                or host_ip.is_loopback
-                or host_ip.is_link_local
-                or host_ip.is_multicast
-                or host_ip.is_reserved
-                or host_ip.is_unspecified
-            ):
-                return False, "Webhook URL must not target private, loopback, or reserved IP addresses"
+            if host_ip is not None:
+                if (
+                    host_ip.is_private
+                    or host_ip.is_loopback
+                    or host_ip.is_link_local
+                    or host_ip.is_multicast
+                    or host_ip.is_reserved
+                    or host_ip.is_unspecified
+                ):
+                    return False, "Webhook URL must not target private, loopback, or reserved IP addresses"
+            else:
+                try:
+                    infos = socket.getaddrinfo(hostname, None)
+                except socket.gaierror:
+                    infos = []
+                for _family, _type, _proto, _canon, sockaddr in infos:
+                    raw_ip = sockaddr[0].split("%", 1)[0]
+                    try:
+                        resolved_ip = ip_address(raw_ip)
+                    except ValueError:
+                        continue
+                    if (
+                        resolved_ip.is_private
+                        or resolved_ip.is_loopback
+                        or resolved_ip.is_link_local
+                        or resolved_ip.is_multicast
+                        or resolved_ip.is_reserved
+                        or resolved_ip.is_unspecified
+                    ):
+                        return False, "Webhook URL hostname resolved to a private or reserved IP address"
         return True, None
 
     def _get_client_kwargs(self, timeout: float = 15.0) -> dict[str, Any]:

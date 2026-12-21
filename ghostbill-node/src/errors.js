@@ -10,8 +10,8 @@ export class GhostBillConnectionError extends GhostBillError {}
 export class GhostBillTimeoutError extends GhostBillError {}
 
 export class GhostBillAPIError extends GhostBillError {
-  constructor(message, { statusCode = 0, detail = null, payload = null } = {}) {
-    super(message);
+  constructor(message, { statusCode = 0, detail = null, payload = null, cause = undefined } = {}) {
+    super(message, cause !== undefined ? { cause } : undefined);
     this.statusCode = statusCode;
     this.detail = detail;
     this.payload = payload;

@@ -69,7 +69,7 @@ jobs:
 
       - name: Upgrade npm for OIDC Trusted Publishing
         run: |
-          npm install -g npm@latest
+          npm install -g npm@11.21.3
           npm --version
 
       - name: Publish @gexiro/ghostbill with OIDC provenance

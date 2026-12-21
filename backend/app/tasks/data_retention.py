@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import async_session
-from app.tasks.detection_helpers import acquire_task_lease
+from app.tasks.detection_helpers import acquire_task_lease, release_task_lease
 
 logger = logging.getLogger(__name__)
 
@@ -179,13 +179,17 @@ async def data_retention_loop() -> None:
     await asyncio.sleep(300)
 
     while True:
+        lease_token: str | None = None
         try:
-            if await acquire_task_lease("data_retention", LEASE_TTL_SECONDS):
+            lease_token = await acquire_task_lease("data_retention", LEASE_TTL_SECONDS)
+            if lease_token:
                 await run_retention_cleanup()
         except asyncio.CancelledError:
             logger.info("Data retention task cancelled")
             raise
         except Exception as e:
             logger.error("Data retention loop error: %s", e)
+        finally:
+            await release_task_lease("data_retention", lease_token)
 
         await asyncio.sleep(CYCLE_INTERVAL_SECONDS)

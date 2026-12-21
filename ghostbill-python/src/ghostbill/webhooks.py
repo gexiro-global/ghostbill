@@ -118,13 +118,14 @@ def construct_event(
     secret: str,
     *,
     tolerance_seconds: int | None = DEFAULT_TOLERANCE_SECONDS,
+    allow_legacy_v1: bool = False,
     now: float | None = None,
 ) -> dict[str, Any]:
     """Verify GhostBill webhook headers, replay window, and HMAC signature, then parse JSON.
 
-    Supports GhostBill v2 signed headers (``X-GhostBill-Signature``,
-    ``X-GhostBill-Timestamp``, ``X-GhostBill-Delivery-Id``) and explicit v1 deliveries
-    when ``X-GhostBill-Signature-Version: v1``.
+    Enforces GhostBill v2 signed headers (``X-GhostBill-Signature``,
+    ``X-GhostBill-Timestamp``, ``X-GhostBill-Delivery-Id``) by default; pass
+    ``allow_legacy_v1=True`` only to opt into explicit ``v1`` deliveries.
     """
     if not isinstance(secret, str) or not secret:
         raise WebhookSignatureError("Webhook secret must be a non-empty string.")
@@ -141,6 +142,8 @@ def construct_event(
     use_v1 = version == "v1"
     if version and version not in {"v1", "v2"}:
         raise WebhookHeaderError(f"Unsupported webhook signature version: {version!r}")
+    if use_v1 and not allow_legacy_v1:
+        raise WebhookHeaderError("Legacy v1 webhook signatures require allow_legacy_v1=True.")
 
     if not use_v1:
         if not timestamp_raw:
@@ -177,7 +180,7 @@ def construct_event(
         raise WebhookPayloadError("Webhook payload JSON root must be an object.")
 
     header_event_type = lowered.get(EVENT_TYPE_HEADER.lower())
-    body_event_type = parsed.get("event_type") or parsed.get("type")
+    body_event_type = parsed.get("event") or parsed.get("event_type") or parsed.get("type")
     if header_event_type and isinstance(body_event_type, str) and body_event_type != header_event_type:
         raise WebhookPayloadError("Webhook payload event type disagrees with X-GhostBill-Event-Type header.")
 

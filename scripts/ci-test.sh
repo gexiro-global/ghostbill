@@ -33,8 +33,8 @@ fi
 echo ""
 echo "=== Step 2: Lint & Format ==="
 if command -v ruff &>/dev/null; then
-    ruff check --config backend/pyproject.toml backend/app/ cli/
-    ruff format --check --config backend/pyproject.toml backend/app/ cli/
+    ruff check --config backend/pyproject.toml backend/app/ cli/ tests/conftest.py tests/wave5/
+    ruff format --check --config backend/pyproject.toml backend/app/ cli/ tests/conftest.py tests/wave5/
     ruff check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
     ruff format --check --config ghostbill-python/pyproject.toml ghostbill-python/src/ ghostbill-python/tests/
     echo "ruff check + format: PASSED"
@@ -60,6 +60,18 @@ else
 fi
 
 echo ""
+echo ""
+echo "=== Step 4b: Node.js SDK & PHP Integration Tests ==="
+if command -v npm &>/dev/null; then
+    npm --prefix "$ROOT_DIR/ghostbill-node" test || PASSED=false
+    node --check "$ROOT_DIR/examples/node_webhook_receiver.mjs" || PASSED=false
+fi
+if command -v php &>/dev/null; then
+    find "$ROOT_DIR/integrations/woocommerce" "$ROOT_DIR/integrations/whmcs" -name "*.php" -exec php -l {} +
+    php "$ROOT_DIR/integrations/woocommerce/tests/run_tests.php" || PASSED=false
+    php "$ROOT_DIR/integrations/whmcs/tests/run_tests.php" || PASSED=false
+fi
+
 echo "=== Step 5: Build containers ==="
 $COMPOSE build --no-cache backend
 echo "Build: PASSED"

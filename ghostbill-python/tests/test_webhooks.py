@@ -90,9 +90,23 @@ def test_construct_event_v1_explicit() -> None:
         "X-GhostBill-Event-Type": "invoice.paid",
     }
 
-    parsed = webhooks.construct_event(payload, headers, SECRET)
+    with pytest.raises(WebhookHeaderError):
+        webhooks.construct_event(payload, headers, SECRET)
+
+    parsed = webhooks.construct_event(payload, headers, SECRET, allow_legacy_v1=True)
 
     assert parsed["invoice"]["amount_xmr"] == "0.5"
+
+
+def test_construct_event_checks_server_event_key() -> None:
+    server_body = json.dumps({"event": "invoice.paid", "invoice": {"id": "inv_1"}}).encode("utf-8")
+    ok_headers = _v2_headers(server_body, event_type="invoice.paid")
+    bad_headers = _v2_headers(server_body, event_type="payment.confirmed")
+
+    parsed = webhooks.construct_event(server_body, ok_headers, SECRET, now=TIMESTAMP_UNIX)
+    assert parsed["event"] == "invoice.paid"
+    with pytest.raises(WebhookPayloadError):
+        webhooks.construct_event(server_body, bad_headers, SECRET, now=TIMESTAMP_UNIX)
 
 
 def test_construct_event_rejects_missing_headers() -> None:

@@ -24,7 +24,6 @@ from typing import Any
 
 import asyncpg
 import httpx
-import pytest
 import pytest_asyncio
 
 # ─── Configuration ───────────────────────────────────────────────────────────────

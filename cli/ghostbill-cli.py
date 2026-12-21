@@ -36,7 +36,7 @@ from rich.text import Text
 console = Console()
 
 DEFAULT_URL = "http://127.0.0.1:8013"
-TOR_PROXY = "socks5://127.0.0.1:9050"
+TOR_PROXY = "socks5h://127.0.0.1:9050"
 
 PICONERO = 10**12
 
@@ -134,7 +134,7 @@ def handle_error(resp: httpx.Response) -> None:
     "--key",
     default=None,
     envvar="GHOSTBILL_API_KEY",
-    help="API key (gb_live_... or gb_test_...)",
+    help="API key override (prefer GHOSTBILL_API_KEY env var over argv)",
 )
 @click.option(
     "--tor",

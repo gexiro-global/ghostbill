@@ -32,7 +32,7 @@ from app.services.subscription_renewal import (
     create_renewal_invoice,
     log_renewal_event,
 )
-from app.tasks.detection_helpers import acquire_task_lease
+from app.tasks.detection_helpers import acquire_task_lease, release_task_lease
 
 logger = logging.getLogger(__name__)
 
@@ -45,14 +45,18 @@ async def subscription_renewer_loop() -> None:
     """Main loop - runs forever, sweeps every SWEEP_INTERVAL seconds."""
     logger.info("Subscription renewer started (interval=%ds)", SWEEP_INTERVAL)
     while True:
+        lease_token: str | None = None
         try:
-            if await acquire_task_lease("subscription_renewer", LEASE_TTL_SECONDS):
+            lease_token = await acquire_task_lease("subscription_renewer", LEASE_TTL_SECONDS)
+            if lease_token:
                 await run_sweep()
         except asyncio.CancelledError:
             logger.info("Subscription renewer cancelled")
             raise
         except Exception as exc:
             logger.error("Subscription renewer error: %s", exc, exc_info=True)
+        finally:
+            await release_task_lease("subscription_renewer", lease_token)
         await asyncio.sleep(SWEEP_INTERVAL)
 
 

@@ -83,7 +83,21 @@ class GhostBill_Webhook_Handler {
 			);
 		}
 
-		$result = self::process_verified_event( $order, $verified );
+		$invoice_verifier = null;
+		$api_base_url     = isset( $settings['api_base_url'] ) ? trim( (string) $settings['api_base_url'] ) : '';
+		$api_key          = isset( $settings['api_key'] ) ? trim( (string) $settings['api_key'] ) : '';
+		if ( '' !== $api_base_url && '' !== $api_key ) {
+			$client           = new GhostBill_API_Client( $api_base_url, $api_key );
+			$invoice_verifier = static fn( string $id ): array => $client->get_invoice( $id );
+		}
+
+		try {
+			$result = self::process_verified_event( $order, $verified, $invoice_verifier );
+		} catch ( GhostBill_API_Exception $e ) {
+			self::log( $debug_log, 'warning', 'Authoritative invoice verification failed: ' . $e->getMessage() );
+			$status_code = $e->get_http_status() >= 400 && $e->get_http_status() < 500 ? 409 : 502;
+			return new WP_REST_Response( array( 'error' => 'Authoritative invoice verification failed.' ), $status_code );
+		}
 		self::log(
 			$debug_log,
 			'info',
@@ -103,10 +117,15 @@ class GhostBill_Webhook_Handler {
 	 * Apply a signature-verified GhostBill webhook event to a WooCommerce order (or test double).
 	 *
 	 * @param object               $order
-	 * @param array<string, mixed> $verified Output from GhostBill_Webhook_Verifier::verify().
+	 * @param array<string, mixed> $verified         Output from GhostBill_Webhook_Verifier::verify().
+	 * @param callable|null        $invoice_verifier Optional authoritative invoice fetcher fn(string $invoice_id): array.
 	 * @return array<string, mixed>
 	 */
-	public static function process_verified_event( object $order, array $verified ): array {
+	public static function process_verified_event(
+		object $order,
+		array $verified,
+		?callable $invoice_verifier = null
+	): array {
 		$event       = (string) ( $verified['event'] ?? '' );
 		$delivery_id = (string) ( $verified['delivery_id'] ?? '' );
 		$payload     = is_array( $verified['payload'] ?? null ) ? $verified['payload'] : array();
@@ -158,6 +177,9 @@ class GhostBill_Webhook_Handler {
 				break;
 
 			case 'invoice.paid':
+				if ( null !== $invoice_verifier ) {
+					self::assert_authoritative_paid_invoice( $order, $invoice_id, $invoice_verifier );
+				}
 				if ( ! $order->is_paid() ) {
 					$order->payment_complete( '' !== $tx_hash ? $tx_hash : $invoice_id );
 				}
@@ -171,6 +193,9 @@ class GhostBill_Webhook_Handler {
 				break;
 
 			case 'invoice.overpaid':
+				if ( null !== $invoice_verifier ) {
+					self::assert_authoritative_paid_invoice( $order, $invoice_id, $invoice_verifier );
+				}
 				if ( ! $order->is_paid() ) {
 					$order->payment_complete( '' !== $tx_hash ? $tx_hash : $invoice_id );
 				}
@@ -265,6 +290,31 @@ class GhostBill_Webhook_Handler {
 			'order_id'    => $order->get_id(),
 			'order_state' => $order->get_status(),
 		);
+	}
+
+	/**
+	 * Verify remote GhostBill invoice state and atomic amount before order fulfillment.
+	 */
+	private static function assert_authoritative_paid_invoice(
+		object $order,
+		string $invoice_id,
+		callable $invoice_verifier
+	): void {
+		if ( '' === $invoice_id ) {
+			throw new GhostBill_API_Exception( 'Missing invoice identifier for authoritative check.', 400 );
+		}
+		$remote = $invoice_verifier( $invoice_id );
+		if ( ! is_array( $remote ) || (string) ( $remote['id'] ?? $invoice_id ) !== $invoice_id ) {
+			throw new GhostBill_API_Exception( 'Authoritative invoice identifier mismatch.', 409 );
+		}
+		$remote_status = (string) ( $remote['status'] ?? '' );
+		if ( ! in_array( $remote_status, array( 'paid', 'overpaid' ), true ) ) {
+			throw new GhostBill_API_Exception( 'Authoritative invoice status is not settled: ' . $remote_status, 409 );
+		}
+		$expected_atomic = (string) $order->get_meta( '_ghostbill_amount_atomic' );
+		if ( '' !== $expected_atomic && isset( $remote['amount_atomic'] ) && (int) $remote['amount_atomic'] < (int) $expected_atomic ) {
+			throw new GhostBill_API_Exception( 'Authoritative invoice atomic amount is lower than order expectation.', 409 );
+		}
 	}
 
 	/**

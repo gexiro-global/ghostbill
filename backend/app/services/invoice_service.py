@@ -3,7 +3,7 @@ Invoice business logic - create, cancel, get, list, state machine.
 
 State machine (7 statuses):
     pending -> paid, partially_paid, expired, cancelled
-    partially_paid -> paid, overpaid, pending
+    partially_paid -> paid, overpaid, pending, expired
     expired -> late_paid
     paid -> overpaid, partially_paid, pending
     overpaid -> paid, partially_paid, pending
@@ -59,6 +59,7 @@ VALID_TRANSITIONS: dict[InvoiceStatus, list[InvoiceStatus]] = {
         InvoiceStatus.paid,
         InvoiceStatus.overpaid,
         InvoiceStatus.pending,
+        InvoiceStatus.expired,
     ],
     InvoiceStatus.expired: [
         InvoiceStatus.late_paid,
@@ -129,6 +130,9 @@ class InvoiceService:
             amount = Decimal(str(raw))
         except (InvalidOperation, ValueError, TypeError):
             raise InvoiceValidationError(f"Invalid amount_xmr: {raw!r}. Must be a positive decimal number.")
+
+        if not amount.is_finite():
+            raise InvoiceValidationError(f"Invalid amount_xmr: {raw!r}. Must be a finite decimal number.")
 
         if amount <= 0:
             raise InvoiceValidationError("amount_xmr must be greater than 0.")

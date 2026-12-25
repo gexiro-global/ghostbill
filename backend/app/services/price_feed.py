@@ -26,8 +26,10 @@ logger = logging.getLogger(__name__)
 # Constants
 
 REDIS_KEY = "xmr_price"
+COINGECKO_COOLDOWN_KEY = "ghostbill:price:coingecko_cooldown"
+DEFAULT_COINGECKO_COOLDOWN_SECONDS = 300
 STALE_THRESHOLD_SECONDS = 600  # 10 minutes
-CACHE_TTL_SECONDS = STALE_THRESHOLD_SECONDS
+CACHE_TTL_SECONDS = 3600  # 1 hour cache preserves last-known rate with explicit stale=True
 
 COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
 COINGECKO_PARAMS = {
@@ -84,8 +86,14 @@ class PriceFeedService:
         Returns:
             Price dict with usd, eur, timestamp, source, stale.
         """
-        # Try CoinGecko first
-        price_data = await self._fetch_coingecko()
+        in_cooldown = False
+        try:
+            in_cooldown = bool(await self._redis.get(COINGECKO_COOLDOWN_KEY))
+        except Exception as exc:
+            logger.warning("Price cooldown read error (%s): %s", type(exc).__name__, exc)
+
+        # Skip CoinGecko while rate-limit cooldown is active and go straight to Kraken
+        price_data = None if in_cooldown else await self._fetch_coingecko()
 
         # Fallback to Kraken
         if price_data is None:
@@ -126,6 +134,19 @@ class PriceFeedService:
                 params=COINGECKO_PARAMS,
                 timeout=HTTP_TIMEOUT,
             )
+            if response.status_code == 429:
+                retry_raw = response.headers.get("retry-after", "")
+                try:
+                    cooldown = max(60, min(int(retry_raw), 900)) if retry_raw else DEFAULT_COINGECKO_COOLDOWN_SECONDS
+                except ValueError:
+                    cooldown = DEFAULT_COINGECKO_COOLDOWN_SECONDS
+                try:
+                    await self._redis.setex(COINGECKO_COOLDOWN_KEY, cooldown, "1")
+                except Exception as exc:
+                    logger.warning("Price cooldown write error (%s): %s", type(exc).__name__, exc)
+                logger.warning("CoinGecko HTTP 429; cooling down for %ds and failing over to Kraken", cooldown)
+                return None
+
             response.raise_for_status()
             data = response.json()
 
@@ -147,7 +168,7 @@ class PriceFeedService:
             }
 
         except Exception as exc:
-            logger.warning("CoinGecko fetch failed: %s", exc)
+            logger.warning("CoinGecko fetch failed (%s): %s", type(exc).__name__, exc)
             return None
 
     async def _fetch_kraken(self) -> dict[str, Any] | None:
@@ -171,9 +192,11 @@ class PriceFeedService:
             usd_pair = result.get("XXMRZUSD", {})
             eur_pair = result.get("XXMRZEUR", {})
 
-            # "c" = last trade close price, first element is price string
-            usd_price = usd_pair.get("c", [None])[0]
-            eur_price = eur_pair.get("c", [None])[0]
+            # "c" = [close_price, lot_volume]
+            usd_c = usd_pair.get("c")
+            eur_c = eur_pair.get("c")
+            usd_price = usd_c[0] if isinstance(usd_c, list) and usd_c else None
+            eur_price = eur_c[0] if isinstance(eur_c, list) and eur_c else None
 
             if usd_price is None:
                 logger.warning("Kraken: missing USD price in response")
@@ -189,7 +212,7 @@ class PriceFeedService:
             }
 
         except Exception as exc:
-            logger.warning("Kraken fetch failed: %s", exc)
+            logger.warning("Kraken fetch failed (%s): %s", type(exc).__name__, exc)
             return None
 
     @staticmethod

@@ -172,7 +172,27 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Create a GhostBill invoice for the order (reusing existing active invoice on retry) and return redirect target.
+	 * Return true only if an existing active GhostBill invoice matches the order's current total and currency.
+	 */
+	public static function can_reuse_existing_invoice( object $order, ?int $now = null ): bool {
+		$existing_id       = (string) $order->get_meta( '_ghostbill_invoice_id' );
+		$existing_expires  = (string) $order->get_meta( '_ghostbill_expires_at' );
+		$existing_total    = (string) $order->get_meta( '_ghostbill_order_total' );
+		$existing_currency = strtoupper( (string) $order->get_meta( '_ghostbill_order_currency' ) );
+		if ( '' === $existing_id || '' === $existing_expires || '' === $existing_total || '' === $existing_currency ) {
+			return false;
+		}
+		$exp_ts = strtotime( $existing_expires );
+		if ( false === $exp_ts || $exp_ts <= ( ( $now ?? time() ) + 60 ) ) {
+			return false;
+		}
+		$current_currency = strtoupper( (string) $order->get_currency() );
+		$current_total    = (string) $order->get_total();
+		return $existing_total === $current_total && $existing_currency === $current_currency;
+	}
+
+	/**
+	 * Create a GhostBill invoice for the order (reusing existing active invoice only when total/currency match).
 	 *
 	 * @param int $order_id
 	 * @return array{result: string, redirect?: string}
@@ -186,20 +206,15 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 			return array( 'result' => 'failure' );
 		}
 
-		// Reuse existing active GhostBill invoice if the customer re-submits checkout before expiration.
-		$existing_id      = (string) $order->get_meta( '_ghostbill_invoice_id' );
-		$existing_url     = (string) $order->get_meta( '_ghostbill_checkout_url' );
-		$existing_expires = (string) $order->get_meta( '_ghostbill_expires_at' );
-		if ( '' !== $existing_id && '' !== $existing_expires ) {
-			$exp_ts = strtotime( $existing_expires );
-			if ( false !== $exp_ts && $exp_ts > ( time() + 60 ) ) {
-				$redirect = 'inline' === $this->checkout_mode ? $this->get_return_url( $order ) : $existing_url;
-				if ( '' !== $redirect ) {
-					return array(
-						'result'   => 'success',
-						'redirect' => $redirect,
-					);
-				}
+		// Reuse existing active GhostBill invoice only if expiration, total, and currency all still match.
+		$existing_url = (string) $order->get_meta( '_ghostbill_checkout_url' );
+		if ( self::can_reuse_existing_invoice( $order ) ) {
+			$redirect = 'inline' === $this->checkout_mode ? $this->get_return_url( $order ) : $existing_url;
+			if ( '' !== $redirect ) {
+				return array(
+					'result'   => 'success',
+					'redirect' => $redirect,
+				);
 			}
 		}
 
@@ -236,6 +251,8 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 			$order->update_meta_data( '_ghostbill_address', (string) $invoice['address'] );
 			$order->update_meta_data( '_ghostbill_amount_xmr', (string) ( $invoice['amount_xmr'] ?? $amount_xmr ) );
 			$order->update_meta_data( '_ghostbill_amount_atomic', (string) ( $invoice['amount_atomic'] ?? '' ) );
+			$order->update_meta_data( '_ghostbill_order_total', $total );
+			$order->update_meta_data( '_ghostbill_order_currency', $currency );
 			$order->update_meta_data( '_ghostbill_expires_at', (string) ( $invoice['expires_at'] ?? '' ) );
 			$order->update_meta_data( '_ghostbill_checkout_url', $checkout_url );
 

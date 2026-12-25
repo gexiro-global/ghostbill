@@ -54,7 +54,7 @@ async def handle_ghostbill_webhook(request: Request) -> dict[str, str]:
     if delivery_id and delivery_id in PROCESSED_DELIVERIES:
         return {"status": "duplicate", "delivery_id": delivery_id}
 
-    event_type = str(event.get("event_type") or request.headers.get("x-ghostbill-event-type") or "")
+    event_type = str(event.get("event") or event.get("event_type") or request.headers.get("x-ghostbill-event-type") or "")
     invoice = event.get("invoice") if isinstance(event.get("invoice"), dict) else {}
 
     if event_type in {"invoice.paid", "invoice.overpaid"}:

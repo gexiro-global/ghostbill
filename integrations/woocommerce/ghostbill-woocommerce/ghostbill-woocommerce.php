@@ -4,7 +4,7 @@
  * Plugin URI:        https://ghostbill.org
  * Description:       Accept non-custodial Monero (XMR) payments directly to your own wallet via GhostBill with 0% transaction fees, HPOS support, Block Checkout support, and HMAC-SHA256 webhooks.
  * Version:           0.1.0
- * Requires at least: 6.4
+ * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Gexiro Global Enterprises Ltd
  * Author URI:        https://ghostbill.org

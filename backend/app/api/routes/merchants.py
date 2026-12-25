@@ -8,7 +8,6 @@ POST /v1/merchants/me/webhook-secret - Regenerate webhook secret (auth required)
 """
 
 import logging
-import re
 import uuid
 from datetime import datetime, timezone
 
@@ -28,12 +27,11 @@ from app.core.security import (
 from app.core.tor_proxy import tor_proxy
 from app.db.models import ApiKey, Merchant
 from app.db.session import get_db
+from app.services.customer_service import is_valid_email
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/merchants", tags=["merchants"])
-
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 # Request / Response schemas
@@ -89,7 +87,7 @@ class MerchantRegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, v: str | None) -> str | None:
-        if v is not None and not EMAIL_PATTERN.match(v):
+        if v is not None and not is_valid_email(v):
             raise ValueError("Invalid email format.")
         return v
 
@@ -128,7 +126,7 @@ class MerchantUpdateRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, v: str | None) -> str | None:
-        if v is not None and not EMAIL_PATTERN.match(v):
+        if v is not None and not is_valid_email(v):
             raise ValueError("Invalid email format.")
         return v
 

@@ -17,7 +17,7 @@ Expired invoices dispatch invoice.expired webhooks after the atomic status updat
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, exists, select, update
+from sqlalchemy import and_, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -47,26 +47,28 @@ class ExpirationService:
         """
         now = datetime.now(timezone.utc)
 
-        # Subquery: invoice has at least one detected or confirmed payment
         has_active_payment = exists().where(
             and_(
                 Payment.invoice_id == Invoice.id,
-                Payment.status.in_(
-                    [
-                        PaymentStatus.detected,
-                        PaymentStatus.confirmed,
-                    ]
-                ),
+                Payment.status.in_([PaymentStatus.detected, PaymentStatus.confirmed]),
+            )
+        )
+        has_detected_payment = exists().where(
+            and_(
+                Payment.invoice_id == Invoice.id,
+                Payment.status == PaymentStatus.detected,
             )
         )
 
-        # Batch UPDATE with RETURNING
+        # Expire overdue pending invoices (no payments) and overdue partially_paid invoices (no pending mempool tx)
         stmt = (
             update(Invoice)
             .where(
-                Invoice.status == InvoiceStatus.pending,
                 Invoice.expires_at < now,
-                ~has_active_payment,
+                or_(
+                    and_(Invoice.status == InvoiceStatus.pending, ~has_active_payment),
+                    and_(Invoice.status == InvoiceStatus.partially_paid, ~has_detected_payment),
+                ),
             )
             .values(
                 status=InvoiceStatus.expired,

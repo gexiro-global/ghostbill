@@ -217,13 +217,14 @@ class PaymentService:
             # Unknown subaddress - not our invoice (index 0 = primary address, etc.)
             return None
 
-        # 3. Check for existing payment (idempotent)
+        # 3. Check for existing payment (idempotent; also revives reorg-orphaned tx if re-mined)
         existing = await self.find_payment_by_tx_hash(db, txid)
         if existing:
+            was_orphaned = existing.status == PaymentStatus.orphaned
             transitioned = await self._update_confirmations(db, existing, confirmations, block_height)
-            # Re-evaluate invoice status after confirmation update
+            # Re-evaluate invoice status after confirmation update or orphan revival
             if invoice.status != InvoiceStatus.cancelled and (
-                transitioned or existing.status == PaymentStatus.confirmed
+                transitioned or existing.status == PaymentStatus.confirmed or was_orphaned
             ):
                 await self._recalculate_invoice_status(db, invoice)
             return existing
@@ -322,7 +323,50 @@ class PaymentService:
         Returns True if payment transitioned to confirmed status.
         """
         if payment.status == PaymentStatus.orphaned:
-            # Orphaned payments are not updated
+            # Revive tx if it reappears in mempool or canonical chain after a temporary reorg miss
+            payment.confirmations = confirmations
+            payment.block_height = block_height
+            invoice = (await db.execute(select(Invoice).where(Invoice.id == payment.invoice_id))).scalar_one_or_none()
+            if confirmations >= CONFIRMATION_THRESHOLD:
+                payment.status = PaymentStatus.confirmed
+                payment.confirmed_at = datetime.now(timezone.utc)
+                db.add(
+                    AuditLog(
+                        merchant_id=invoice.merchant_id if invoice is not None else None,
+                        action="payment.confirmed",
+                        entity_type="payment",
+                        entity_id=payment.id,
+                        details={
+                            "tx_hash": payment.tx_hash,
+                            "confirmations": confirmations,
+                            "invoice_id": str(payment.invoice_id),
+                            "revived_from_orphan": True,
+                        },
+                    )
+                )
+                await db.flush()
+                logger.info(
+                    "Revived orphaned payment to confirmed: tx=%s, confs=%d", payment.tx_hash[:16], confirmations
+                )
+                return True
+
+            payment.status = PaymentStatus.detected
+            payment.confirmed_at = None
+            db.add(
+                AuditLog(
+                    merchant_id=invoice.merchant_id if invoice is not None else None,
+                    action="payment.revived",
+                    entity_type="payment",
+                    entity_id=payment.id,
+                    details={
+                        "tx_hash": payment.tx_hash,
+                        "confirmations": confirmations,
+                        "invoice_id": str(payment.invoice_id),
+                    },
+                )
+            )
+            await db.flush()
+            logger.info("Revived orphaned payment to detected: tx=%s, confs=%d", payment.tx_hash[:16], confirmations)
             return False
 
         changed = False
@@ -588,8 +632,13 @@ class PaymentService:
         if old_payment_status is None:
             # New payment
             events.append("payment.detected")
-        elif old_payment_status == PaymentStatus.detected and payment.status == PaymentStatus.confirmed:
+        elif (
+            old_payment_status in (PaymentStatus.detected, PaymentStatus.orphaned)
+            and payment.status == PaymentStatus.confirmed
+        ):
             events.append("payment.confirmed")
+        elif old_payment_status == PaymentStatus.orphaned and payment.status == PaymentStatus.detected:
+            events.append("payment.detected")
         elif payment.status == PaymentStatus.orphaned:
             events.append("payment.orphaned")
 

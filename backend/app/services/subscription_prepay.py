@@ -33,6 +33,8 @@ from app.services.subscription_renewal import log_renewal_event
 
 logger = logging.getLogger(__name__)
 
+MAX_PREPAY_PERIODS = 36
+
 ALLOWED_PREPAY_STATUSES = {
     SubscriptionStatus.active,
     SubscriptionStatus.past_due,
@@ -102,8 +104,8 @@ async def create_prepay_invoice(
         raise SubscriptionStateError("Subscription already has a pending prepay invoice.")
 
     # 2. Find and validate plan
-    if periods < 1:
-        raise SubscriptionValidationError("periods must be >= 1.")
+    if isinstance(periods, bool) or not isinstance(periods, int) or periods < 1 or periods > MAX_PREPAY_PERIODS:
+        raise SubscriptionValidationError(f"periods must be between 1 and {MAX_PREPAY_PERIODS}.")
 
     plan = _find_plan(merchant, periods)
     if plan is None:
@@ -189,15 +191,25 @@ async def handle_prepay_payment(
     db: AsyncSession,
     invoice: Invoice,
     sub: Subscription,
-) -> None:
+) -> bool:
     """Process a paid prepay invoice.
 
     Creates N subscription_payment records and advances next_due_at.
     Called from subscription_grace.handle_subscription_payment.
     """
+    if sub.merchant_id != invoice.merchant_id:
+        logger.warning("Rejected cross-tenant prepay invoice %s for subscription %s", invoice.id, sub.id)
+        return False
+
     meta = invoice.metadata_json or {}
     periods = meta.get("periods", 1)
     discount_pct = meta.get("discount_pct", 0)
+    if isinstance(periods, bool) or not isinstance(periods, int) or periods < 1 or periods > MAX_PREPAY_PERIODS:
+        logger.warning("Rejected invalid prepay periods=%r on invoice %s", periods, invoice.id)
+        return False
+    if isinstance(discount_pct, bool) or not isinstance(discount_pct, int) or discount_pct < 0 or discount_pct > 99:
+        logger.warning("Rejected invalid prepay discount_pct=%r on invoice %s", discount_pct, invoice.id)
+        return False
 
     existing_stmt = select(func.count(SubscriptionPayment.id)).where(SubscriptionPayment.invoice_id == invoice.id)
     existing_count = (await db.execute(existing_stmt)).scalar_one()
@@ -210,7 +222,7 @@ async def handle_prepay_payment(
         if sub.prepay_invoice_id == invoice.id:
             sub.prepay_invoice_id = None
             await db.flush()
-        return
+        return False
 
     # Create N subscription_payment records
     current_start = sub.next_due_at
@@ -272,6 +284,7 @@ async def handle_prepay_payment(
         periods,
         new_next_due.date(),
     )
+    return True
 
 
 async def clear_expired_prepay(

@@ -8,6 +8,7 @@ Supports two auth methods (auto-detected by token prefix):
 Sets request.state.merchant_id for per-merchant rate limiting.
 """
 
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -46,7 +47,7 @@ async def _auth_via_api_key(
     api_keys = result.scalars().all()
 
     if not api_keys:
-        verify_api_key(token, DUMMY_API_KEY_HASH)
+        await asyncio.to_thread(verify_api_key, token, DUMMY_API_KEY_HASH)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API key.",
@@ -54,7 +55,7 @@ async def _auth_via_api_key(
 
     matched_key: ApiKey | None = None
     for key in api_keys:
-        if verify_api_key(token, key.key_hash):
+        if await asyncio.to_thread(verify_api_key, token, key.key_hash):
             matched_key = key
             break
 
@@ -127,6 +128,21 @@ async def _auth_via_session(
     return merchant
 
 
+async def _record_auth_failure(request: Request) -> None:
+    """Increment short-window per-IP auth failure counter for brute-force throttling."""
+    try:
+        client_ip = getattr(getattr(request, "state", None), "client_ip", None) or (
+            request.client.host if request.client else "unknown"
+        )
+        redis = await get_redis()
+        key = f"ratelimit:auth_fail:{client_ip}"
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, 60)
+    except Exception as exc:
+        logger.warning("Failed to record auth failure (%s): %s", type(exc).__name__, exc)
+
+
 async def get_current_merchant(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -148,10 +164,15 @@ async def get_current_merchant(
             detail="Missing or malformed Authorization header. Expected: Bearer <token>",
         )
 
-    if token.startswith(SESSION_TOKEN_PREFIX):
-        merchant = await _auth_via_session(token, db)
-    else:
-        merchant = await _auth_via_api_key(token, db)
+    try:
+        if token.startswith(SESSION_TOKEN_PREFIX):
+            merchant = await _auth_via_session(token, db)
+        else:
+            merchant = await _auth_via_api_key(token, db)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+            await _record_auth_failure(request)
+        raise
 
     # Expose merchant_id for middleware rate limiting.
     request.state.merchant_id = merchant.id

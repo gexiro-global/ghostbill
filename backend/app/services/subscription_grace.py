@@ -16,8 +16,9 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.db.models import (
     Invoice,
@@ -49,42 +50,85 @@ async def handle_subscription_payment(
 
     meta = invoice.metadata_json or {}
     if meta.get("prepay") is True:
-        # Handle prepay payment
         sub_id_str = meta.get("subscription_id")
-        if sub_id_str:
-            sub_stmt = select(Subscription).where(Subscription.id == uuid.UUID(sub_id_str)).with_for_update()
-            sub = (await db.execute(sub_stmt)).scalar_one_or_none()
-            if sub is not None:
-                from app.services.subscription_prepay import handle_prepay_payment
+        if not sub_id_str:
+            return
+        try:
+            sub_uuid = uuid.UUID(str(sub_id_str))
+        except (ValueError, TypeError, AttributeError):
+            logger.warning("Ignoring prepay metadata with invalid subscription_id on invoice %s", invoice.id)
+            return
 
-                try:
-                    await handle_prepay_payment(db, invoice, sub)
-                except Exception:
-                    if sub.prepay_invoice_id == invoice.id:
-                        sub.prepay_invoice_id = None
-                        await db.flush()
-                    raise
+        sub_stmt = (
+            select(Subscription)
+            .where(
+                Subscription.id == sub_uuid,
+                Subscription.merchant_id == invoice.merchant_id,
+            )
+            .with_for_update()
+        )
+        sub = (await db.execute(sub_stmt)).scalar_one_or_none()
+        if sub is None or sub.prepay_invoice_id != invoice.id:
+            logger.warning(
+                "Rejected unlinked or cross-tenant prepay invoice %s for subscription %s",
+                invoice.id,
+                sub_uuid,
+            )
+            return
 
-                if sub.prepay_invoice_id == invoice.id and invoice.status in (
-                    InvoiceStatus.paid,
-                    InvoiceStatus.overpaid,
-                    InvoiceStatus.late_paid,
-                ):
-                    sub.prepay_invoice_id = None
-                    await db.flush()
+        from app.services.subscription_prepay import (
+            MAX_PREPAY_PERIODS,
+            _calculate_prepay_amount,
+            handle_prepay_payment,
+        )
 
-                # Fire subscription.prepaid webhook (fulfillment)
-                try:
-                    from app.services.webhook_service import webhook_service
+        periods = meta.get("periods")
+        discount_pct = meta.get("discount_pct", 0)
+        if isinstance(periods, bool) or not isinstance(periods, int) or periods < 1 or periods > MAX_PREPAY_PERIODS:
+            logger.warning("Rejected invalid prepay periods=%r on invoice %s", periods, invoice.id)
+            return
+        if isinstance(discount_pct, bool) or not isinstance(discount_pct, int) or discount_pct < 0 or discount_pct > 99:
+            logger.warning("Rejected invalid prepay discount_pct=%r on invoice %s", discount_pct, invoice.id)
+            return
 
-                    await webhook_service.dispatch_subscription_event(
-                        db=db,
-                        event_type="subscription.prepaid",
-                        subscription=sub,
-                        invoice_id=invoice_id,
-                    )
-                except Exception as exc:
-                    logger.warning("Failed to fire subscription.prepaid for %s: %s", sub.id, exc)
+        _, expected_atomic = _calculate_prepay_amount(sub.amount_xmr, periods, discount_pct)
+        if invoice.amount_atomic < expected_atomic:
+            logger.warning(
+                "Rejected under-quoted prepay invoice %s (%d < %d)",
+                invoice.id,
+                invoice.amount_atomic,
+                expected_atomic,
+            )
+            return
+
+        try:
+            fulfilled = await handle_prepay_payment(db, invoice, sub)
+        except Exception:
+            if sub.prepay_invoice_id == invoice.id:
+                sub.prepay_invoice_id = None
+                await db.flush()
+            raise
+
+        if sub.prepay_invoice_id == invoice.id and invoice.status in (
+            InvoiceStatus.paid,
+            InvoiceStatus.overpaid,
+            InvoiceStatus.late_paid,
+        ):
+            sub.prepay_invoice_id = None
+            await db.flush()
+
+        if fulfilled:
+            try:
+                from app.services.webhook_service import webhook_service
+
+                await webhook_service.dispatch_subscription_event(
+                    db=db,
+                    event_type="subscription.prepaid",
+                    subscription=sub,
+                    invoice_id=invoice_id,
+                )
+            except Exception as exc:
+                logger.warning("Failed to fire subscription.prepaid for %s: %s", sub.id, exc)
         return
 
     # Standard flow: check subscription_payments for this invoice
@@ -114,14 +158,23 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
     now = datetime.now(timezone.utc)
     counts = {"soft": 0, "hard": 0, "recovered": 0}
 
-    # Soft grace: active -> past_due
+    sp_latest = aliased(SubscriptionPayment)
+    latest_period_sq = (
+        select(func.max(sp_latest.period_start))
+        .where(sp_latest.subscription_id == Subscription.id)
+        .correlate(Subscription)
+        .scalar_subquery()
+    )
+
+    # Soft grace: active -> past_due (latest billing period only)
     soft_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
         .join(Invoice, SubscriptionPayment.invoice_id == Invoice.id)
         .where(
             Subscription.status == SubscriptionStatus.active,
-            Invoice.status.in_([InvoiceStatus.pending, InvoiceStatus.partially_paid]),
+            SubscriptionPayment.period_start == latest_period_sq,
+            Invoice.status.in_([InvoiceStatus.pending, InvoiceStatus.partially_paid, InvoiceStatus.expired]),
             SubscriptionPayment.period_start + text("make_interval(days => subscriptions.grace_days_soft)") < now,
         )
         .group_by(Subscription.id)
@@ -133,14 +186,15 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
         # Log renewal event
         await log_renewal_event(db, sub.id, "grace_soft")
 
-    # Hard grace: past_due -> expired
+    # Hard grace: past_due -> expired (latest billing period only)
     hard_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
         .join(Invoice, SubscriptionPayment.invoice_id == Invoice.id)
         .where(
             Subscription.status == SubscriptionStatus.past_due,
-            Invoice.status.in_([InvoiceStatus.pending, InvoiceStatus.partially_paid]),
+            SubscriptionPayment.period_start == latest_period_sq,
+            Invoice.status.in_([InvoiceStatus.pending, InvoiceStatus.partially_paid, InvoiceStatus.expired]),
             SubscriptionPayment.period_start + text("make_interval(days => subscriptions.grace_days_hard)") < now,
             Invoice.expires_at <= now,
         )
@@ -165,13 +219,14 @@ async def check_grace_periods(db: AsyncSession) -> dict[str, int]:
         except Exception as exc:
             logger.warning("Failed to fire subscription.expired for %s: %s", sub.id, exc)
 
-    # Recovery: past_due with paid invoice -> active
+    # Recovery: past_due with latest period invoice paid -> active
     recovery_stmt = (
         select(Subscription)
         .join(SubscriptionPayment, SubscriptionPayment.subscription_id == Subscription.id)
         .join(Invoice, SubscriptionPayment.invoice_id == Invoice.id)
         .where(
             Subscription.status == SubscriptionStatus.past_due,
+            SubscriptionPayment.period_start == latest_period_sq,
             Invoice.status.in_(
                 [
                     InvoiceStatus.paid,

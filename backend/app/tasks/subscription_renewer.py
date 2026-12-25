@@ -12,6 +12,7 @@ Respects pending prepay invoices.
 
 import asyncio
 import logging
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -157,13 +158,18 @@ async def run_sweep() -> dict:
             await db.commit()
 
     async with async_session() as db:
-        while True:
+        seen_ids: set[uuid.UUID] = set()
+        for _ in range(100):
+            filters = [
+                Subscription.status == SubscriptionStatus.active,
+                Subscription.next_due_at <= datetime.now(timezone.utc),
+            ]
+            if seen_ids:
+                filters.append(Subscription.id.notin_(seen_ids))
             stmt = (
                 select(Subscription)
-                .where(
-                    Subscription.status == SubscriptionStatus.active,
-                    Subscription.next_due_at <= datetime.now(timezone.utc),
-                )
+                .where(*filters)
+                .order_by(Subscription.next_due_at.asc(), Subscription.id.asc())
                 .with_for_update(skip_locked=True)
                 .limit(BATCH_SIZE)
             )
@@ -172,6 +178,7 @@ async def run_sweep() -> dict:
                 break
 
             for sub in subs:
+                seen_ids.add(sub.id)
                 # Skip renewal while a prepay invoice is active
                 if await _check_prepay_guard(db, sub):
                     prepay_skipped += 1

@@ -21,7 +21,7 @@ from app.db.models import (
     SubscriptionPayment,
     SubscriptionRenewalEvent,
 )
-from app.services.invoice_service import invoice_service
+from app.services.invoice_service import EXPIRES_IN_MAX, EXPIRES_IN_MIN, invoice_service
 from app.services.subscription_exceptions import SkipRenewalError
 
 logger = logging.getLogger(__name__)
@@ -120,7 +120,10 @@ async def create_renewal_invoice(
     merchant = (await db.execute(merchant_stmt)).scalar_one_or_none()
     if merchant is None:
         logger.error("Merchant %s not found for sub %s", sub.merchant_id, sub.id)
-        return None
+        raise SkipRenewalError(
+            f"Merchant {sub.merchant_id} not found",
+            result_type="failed_missing_merchant",
+        )
     return await _create_renewal_invoice(db, sub, merchant)
 
 
@@ -176,13 +179,14 @@ async def _create_renewal_invoice(
         )
 
     # 4. Create invoice
-    expires_in = (sub.grace_days_soft + sub.grace_days_hard) * 86400
+    raw_expires_in = (sub.grace_days_soft + sub.grace_days_hard) * 86400
+    expires_in = min(max(raw_expires_in, EXPIRES_IN_MIN), EXPIRES_IN_MAX)
     invoice = await invoice_service.create_invoice(
         db=db,
         merchant=merchant,
         amount_xmr_raw=sub.amount_xmr,
         description=f"Subscription {sub.id}",
-        expires_in=max(expires_in, 600),
+        expires_in=expires_in,
         metadata={
             "subscription_id": str(sub.id),
             "period_start": period_start.isoformat(),

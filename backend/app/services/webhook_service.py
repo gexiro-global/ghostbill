@@ -157,23 +157,31 @@ class WebhookService:
             "X-GhostBill-Event-Type": delivery.event_type,
             "User-Agent": "GhostBill-Webhook/1.0",
         }
+        url_valid, url_error = await tor_proxy.validate_webhook_url_async(delivery.url)
+        if not url_valid:
+            delivery.response_code = None
+            delivery.response_body = (url_error or "Blocked webhook destination.")[:2048]
+            logger.warning("Webhook delivery blocked by SSRF policy: %s, %s", delivery.id, url_error)
+            return False
+
         try:
-            response = await tor_proxy.post(
+            status_code, body_text = await tor_proxy.post_bounded(
                 url=delivery.url,
                 content=payload_bytes,
                 headers=headers,
                 timeout=DELIVERY_TIMEOUT,
+                max_response_bytes=65536,
             )
-            delivery.response_code = response.status_code
-            delivery.response_body = response.text[:2048] if response.text else None
-            success = 200 <= response.status_code < 300
+            delivery.response_code = status_code
+            delivery.response_body = body_text[:2048] if body_text else None
+            success = 200 <= status_code < 300
             if not success:
-                logger.warning("Webhook failed: %s, status=%d", delivery.id, response.status_code)
+                logger.warning("Webhook failed: %s, status=%d", delivery.id, status_code)
             return success
         except (httpx.HTTPError, httpx.TimeoutException, OSError) as exc:
             delivery.response_code = None
             delivery.response_body = str(exc)[:2048]
-            logger.warning("Webhook error: %s, %s", delivery.id, exc)
+            logger.warning("Webhook error: %s, %s: %s", delivery.id, type(exc).__name__, exc)
             return False
 
     async def get_pending_deliveries(self, db: AsyncSession, limit: int = 50) -> list[WebhookDelivery]:

@@ -55,10 +55,11 @@ async def _scan_transfers(
     min_height: int,
     max_height: int,
     label: str = "regular",
-) -> int:
+) -> int | None:
     """Fetch and process transfers in a height range.
 
-    Returns number of payments processed.
+    Returns number of payments processed, or None if RPC/transfer processing failed
+    so callers hold the scanned-height checkpoint instead of skipping blocks.
     """
     rpc = get_monero_rpc()
 
@@ -73,15 +74,16 @@ async def _scan_transfers(
         )
     except MoneroRPCConnectionError as exc:
         logger.error("Detection engine RPC connection error (%s): %s", label, exc)
-        return 0
+        return None
     except MoneroRPCError as exc:
         logger.error("Detection engine RPC error (%s): %s", label, exc)
-        return 0
+        return None
 
     if not transfers:
         return 0
 
     processed = 0
+    had_error = False
 
     for tx in transfers:
         try:
@@ -128,9 +130,10 @@ async def _scan_transfers(
                         )
 
         except Exception:
+            had_error = True
             logger.exception("Error processing transfer txid=%s", tx.get("txid", "?")[:16])
 
-    return processed
+    return None if had_error else processed
 
 
 # Background Task
@@ -184,16 +187,16 @@ async def detection_engine_loop() -> None:
                                 label="regular",
                             )
 
-                            if processed > 0:
-                                logger.info(
-                                    "Regular scan: %d payments, height %d->%d (buffer: %d)",
-                                    processed,
-                                    last_scanned,
-                                    current_height,
-                                    REORG_BUFFER,
-                                )
-
-                            checkpoint_to_save = current_height
+                            if processed is not None:
+                                if processed > 0:
+                                    logger.info(
+                                        "Regular scan: %d payments, height %d->%d (buffer: %d)",
+                                        processed,
+                                        last_scanned,
+                                        current_height,
+                                        REORG_BUFFER,
+                                    )
+                                checkpoint_to_save = current_height
 
                         # Deep scan (every 1h)
                         now = datetime.now(timezone.utc)
@@ -208,15 +211,15 @@ async def detection_engine_loop() -> None:
                                 label="deep",
                             )
 
-                            if processed > 0:
-                                logger.info(
-                                    "Deep scan: %d payments, height %d->%d",
-                                    processed,
-                                    deep_from,
-                                    current_height,
-                                )
-
-                            last_deep_scan = now
+                            if processed is not None:
+                                if processed > 0:
+                                    logger.info(
+                                        "Deep scan: %d payments, height %d->%d",
+                                        processed,
+                                        deep_from,
+                                        current_height,
+                                    )
+                                last_deep_scan = now
 
                         # Update confirmations
                         confirmed = await update_unconfirmed(db)

@@ -1,5 +1,5 @@
 === GhostBill Monero Gateway for WooCommerce ===
-Contributors: gexiroglobal
+Contributors: gexiro
 Tags: monero, xmr, crypto, woocommerce, non-custodial
 Requires at least: 6.5
 Tested up to: 6.9
@@ -45,6 +45,18 @@ Yes. Orders are accessed exclusively through native WooCommerce CRUD APIs (no ra
 
 = What happens if a Monero block reorganization occurs after payment detection? =
 If GhostBill dispatches `invoice.reverted` or `payment.orphaned`, the plugin webhook endpoint verifies the HMAC-SHA256 `v2` signature and replay window, automatically moves affected orders to `on-hold`, and adds an internal alert note for manual verification.
+
+= What happens when I delete the plugin? =
+Deleting the plugin from WordPress Admin triggers `uninstall.php`, which removes `woocommerce_ghostbill_settings` from `wp_options` while preserving `_ghostbill_*` order metadata on WooCommerce orders for merchant accounting and audit records.
+
+== External Services ==
+
+This plugin connects your WooCommerce store only to the self-hosted or merchant-operated GhostBill API instance configured in WooCommerce -> Settings -> Payments -> GhostBill (Monero XMR). No requests or telemetry are sent to Gexiro Global Enterprises Ltd servers by default unless you configure an endpoint operated by Gexiro or your hosting provider.
+
+When a customer places an order using Monero (XMR), the plugin sends the order total, store currency (`XMR`, `USD`, or `EUR`), WooCommerce order ID/number metadata, and configured invoice expiry duration to your configured GhostBill API URL to derive a single-use Monero subaddress invoice. When inbound payment webhooks arrive, the plugin verifies `X-GhostBill-Signature` (`HMAC-SHA256`) and queries `GET /v1/invoices/{id}` on your configured GhostBill instance to confirm payment status.
+
+* Source repository and self-hosting docs: https://github.com/gexiro-global/ghostbill
+* Security architecture and privacy notes: https://ghostbill.org/en/security
 
 == Screenshots ==
 

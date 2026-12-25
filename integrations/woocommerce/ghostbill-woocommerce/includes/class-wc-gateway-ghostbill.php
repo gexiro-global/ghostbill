@@ -84,7 +84,7 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 			'api_key'             => array(
 				'title'       => __( 'Merchant API Key', 'ghostbill-woocommerce' ),
 				'type'        => 'password',
-				'description' => __( 'Your GhostBill API key (gb_live_... or gb_test_...). Stored encrypted/private in WordPress options.', 'ghostbill-woocommerce' ),
+				'description' => __( 'Your GhostBill API key (gb_live_... or gb_test_...). Stored in WordPress options (wp_options) and readable by site administrators or database access; restrict access to production credentials.', 'ghostbill-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'webhook_secret'      => array(

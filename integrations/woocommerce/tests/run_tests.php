@@ -17,6 +17,66 @@ define( 'GHOSTBILL_WC_VERSION', '0.1.0' );
 if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 	class WC_Payment_Gateway {}
 }
+if ( ! class_exists( 'WP_Error' ) ) {
+	class WP_Error {
+		public string $code;
+		public string $message;
+		/** @var array<string, mixed> */
+		public array $data;
+		/** @param array<string, mixed> $data */
+		public function __construct( string $code = '', string $message = '', array $data = array() ) {
+			$this->code    = $code;
+			$this->message = $message;
+			$this->data    = $data;
+		}
+		public function get_error_code(): string {
+			return $this->code;
+		}
+		/** @return array<string, mixed> */
+		public function get_error_data(): array {
+			return $this->data;
+		}
+	}
+}
+if ( ! class_exists( 'WP_REST_Request' ) ) {
+	class WP_REST_Request {
+		private string $body;
+		/** @var array<string, mixed> */
+		private array $headers;
+		/** @param array<string, mixed> $headers */
+		public function __construct( string $body = '', array $headers = array() ) {
+			$this->body    = $body;
+			$this->headers = $headers;
+		}
+		public function get_body(): string {
+			return $this->body;
+		}
+		/** @return array<string, mixed> */
+		public function get_headers(): array {
+			return $this->headers;
+		}
+	}
+}
+$gb_test_options = array();
+if ( ! function_exists( 'get_option' ) ) {
+	/** @param mixed $default */
+	function get_option( string $option, $default = false ) {
+		global $gb_test_options;
+		return $gb_test_options[ $option ] ?? $default;
+	}
+}
+$gb_registered_routes = array();
+if ( ! function_exists( 'register_rest_route' ) ) {
+	/** @param array<string, mixed> $args */
+	function register_rest_route( string $namespace, string $route, array $args ): void {
+		global $gb_registered_routes;
+		$gb_registered_routes[] = array(
+			'namespace' => $namespace,
+			'route'     => $route,
+			'args'      => $args,
+		);
+	}
+}
 
 require_once ABSPATH . 'includes/class-ghostbill-api-client.php';
 require_once ABSPATH . 'includes/class-ghostbill-webhook-verifier.php';
@@ -600,6 +660,79 @@ $verify_res = GhostBill_Webhook_Handler::process_verified_event(
 	static fn( string $id ): array => array( 'id' => $id, 'status' => 'paid', 'amount_atomic' => 500000000000 )
 );
 gb_assert( 'processed' === $verify_res['status'] && $verify_ok_order->is_paid(), 'Authoritative paid invoice fulfills order' );
+
+// --- 5. REST permission_callback HMAC authentication tests ---
+GhostBill_Webhook_Handler::register_routes();
+gb_assert(
+	1 === count( $gb_registered_routes )
+	&& array( GhostBill_Webhook_Handler::class, 'verify_rest_permission' ) === ( $gb_registered_routes[0]['args']['permission_callback'] ?? null ),
+	'REST webhook route binds verify_rest_permission instead of __return_true'
+);
+
+$live_ts  = gmdate( 'c', time() - 10 );
+$live_did = '99999999-8888-4777-8666-555555555555';
+$live_sig = hash_hmac( 'sha256', "{$live_ts}.{$live_did}.{$raw_payload}", $secret );
+$gb_test_options['woocommerce_ghostbill_settings'] = array(
+	'webhook_secret'    => $secret,
+	'webhook_tolerance' => 300,
+	'allow_legacy_v1'   => 'no',
+	'debug_log'         => 'no',
+);
+
+$perm_ok = GhostBill_Webhook_Handler::verify_rest_permission(
+	new WP_REST_Request(
+		$raw_payload,
+		array(
+			'X-GhostBill-Signature'         => $live_sig,
+			'X-GhostBill-Signature-Version' => 'v2',
+			'X-GhostBill-Timestamp'         => $live_ts,
+			'X-GhostBill-Delivery-Id'       => $live_did,
+		)
+	)
+);
+gb_assert( true === $perm_ok, 'verify_rest_permission accepts valid v2 HMAC webhook' );
+
+$perm_bad = GhostBill_Webhook_Handler::verify_rest_permission(
+	new WP_REST_Request(
+		$raw_payload,
+		array(
+			'X-GhostBill-Signature'         => str_repeat( '0', 64 ),
+			'X-GhostBill-Signature-Version' => 'v2',
+			'X-GhostBill-Timestamp'         => $live_ts,
+			'X-GhostBill-Delivery-Id'       => $live_did,
+		)
+	)
+);
+gb_assert( $perm_bad instanceof WP_Error && 401 === ( $perm_bad->get_error_data()['status'] ?? 0 ), 'verify_rest_permission rejects invalid signature with 401' );
+
+$old_ts  = gmdate( 'c', time() - 900 );
+$old_sig = hash_hmac( 'sha256', "{$old_ts}.{$live_did}.{$raw_payload}", $secret );
+$perm_expired = GhostBill_Webhook_Handler::verify_rest_permission(
+	new WP_REST_Request(
+		$raw_payload,
+		array(
+			'X-GhostBill-Signature'         => $old_sig,
+			'X-GhostBill-Signature-Version' => 'v2',
+			'X-GhostBill-Timestamp'         => $old_ts,
+			'X-GhostBill-Delivery-Id'       => $live_did,
+		)
+	)
+);
+gb_assert( $perm_expired instanceof WP_Error && 401 === ( $perm_expired->get_error_data()['status'] ?? 0 ), 'verify_rest_permission rejects expired replay timestamp with 401' );
+
+$gb_test_options['woocommerce_ghostbill_settings']['webhook_secret'] = '';
+$perm_empty = GhostBill_Webhook_Handler::verify_rest_permission(
+	new WP_REST_Request(
+		$raw_payload,
+		array(
+			'X-GhostBill-Signature'         => $live_sig,
+			'X-GhostBill-Signature-Version' => 'v2',
+			'X-GhostBill-Timestamp'         => $live_ts,
+			'X-GhostBill-Delivery-Id'       => $live_did,
+		)
+	)
+);
+gb_assert( $perm_empty instanceof WP_Error && 401 === ( $perm_empty->get_error_data()['status'] ?? 0 ), 'verify_rest_permission fails closed with empty webhook_secret' );
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

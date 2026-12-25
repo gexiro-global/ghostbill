@@ -22,36 +22,75 @@ class GhostBill_Webhook_Handler {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( self::class, 'handle_rest_request' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( self::class, 'verify_rest_permission' ),
 			)
 		);
+	}
+
+	/**
+	 * Verify HMAC signature and replay window on an incoming REST webhook request.
+	 *
+	 * @param WP_REST_Request $request Incoming REST request.
+	 * @return array{settings: array<string, mixed>, verified: array<string, mixed>}
+	 * @throws GhostBill_Webhook_Exception When signature verification fails.
+	 */
+	private static function verify_incoming_rest_request( WP_REST_Request $request ): array {
+		$settings        = get_option( 'woocommerce_ghostbill_settings', array() );
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+		$secret          = isset( $settings['webhook_secret'] ) ? (string) $settings['webhook_secret'] : '';
+		$tolerance       = isset( $settings['webhook_tolerance'] ) ? (int) $settings['webhook_tolerance'] : 300;
+		$allow_legacy_v1 = isset( $settings['allow_legacy_v1'] ) && 'yes' === $settings['allow_legacy_v1'];
+
+		$verified = GhostBill_Webhook_Verifier::verify(
+			$request->get_body(),
+			$request->get_headers(),
+			$secret,
+			max( 0, $tolerance ),
+			$allow_legacy_v1
+		);
+
+		return array(
+			'settings' => $settings,
+			'verified' => $verified,
+		);
+	}
+
+	/**
+	 * REST API permission_callback enforcing HMAC-SHA256 webhook authentication.
+	 *
+	 * @param WP_REST_Request $request Incoming REST request.
+	 * @return bool|WP_Error True if signature passes; WP_Error(401) otherwise.
+	 */
+	public static function verify_rest_permission( WP_REST_Request $request ) {
+		try {
+			self::verify_incoming_rest_request( $request );
+			return true;
+		} catch ( GhostBill_Webhook_Exception $e ) {
+			$settings  = get_option( 'woocommerce_ghostbill_settings', array() );
+			$debug_log = is_array( $settings ) && isset( $settings['debug_log'] ) && 'yes' === $settings['debug_log'];
+			self::log( $debug_log, 'warning', 'Webhook auth rejected: ' . $e->getMessage() );
+			return new WP_Error( 'ghostbill_invalid_signature', 'Invalid webhook signature.', array( 'status' => 401 ) );
+		}
 	}
 
 	/**
 	 * Handle incoming REST POST from GhostBill webhook worker.
 	 */
 	public static function handle_rest_request( WP_REST_Request $request ): WP_REST_Response {
-		$settings        = get_option( 'woocommerce_ghostbill_settings', array() );
-		$secret          = isset( $settings['webhook_secret'] ) ? (string) $settings['webhook_secret'] : '';
-		$tolerance       = isset( $settings['webhook_tolerance'] ) ? (int) $settings['webhook_tolerance'] : 300;
-		$allow_legacy_v1 = isset( $settings['allow_legacy_v1'] ) && 'yes' === $settings['allow_legacy_v1'];
-		$debug_log       = isset( $settings['debug_log'] ) && 'yes' === $settings['debug_log'];
-
-		$raw_body = $request->get_body();
-		$headers  = $request->get_headers();
-
 		try {
-			$verified = GhostBill_Webhook_Verifier::verify(
-				$raw_body,
-				$headers,
-				$secret,
-				max( 0, $tolerance ),
-				$allow_legacy_v1
-			);
+			$checked = self::verify_incoming_rest_request( $request );
 		} catch ( GhostBill_Webhook_Exception $e ) {
+			$settings  = get_option( 'woocommerce_ghostbill_settings', array() );
+			$debug_log = is_array( $settings ) && isset( $settings['debug_log'] ) && 'yes' === $settings['debug_log'];
 			self::log( $debug_log, 'warning', 'Webhook rejected: ' . $e->getMessage() );
 			return new WP_REST_Response( array( 'error' => $e->getMessage() ), 400 );
 		}
+
+		$settings  = $checked['settings'];
+		$verified  = $checked['verified'];
+		$debug_log = isset( $settings['debug_log'] ) && 'yes' === $settings['debug_log'];
 
 		$payload    = $verified['payload'];
 		$invoice_id = self::extract_invoice_id( $payload );

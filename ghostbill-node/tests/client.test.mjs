@@ -32,8 +32,11 @@ describe('GhostBill Client', () => {
     assert.equal(VERSION, pkg.version);
     assert.throws(() => new GhostBill({ baseUrl: '' }), ValidationError);
     assert.throws(() => new GhostBill({ baseUrl: 'ftp://ghostbill.example' }), ValidationError);
-    const client = new GhostBill({ baseUrl: 'https://pay.example.org/' });
+    const client = new GhostBill({ baseUrl: 'https://pay.example.org///' });
     assert.equal(client.baseUrl, 'https://pay.example.org');
+    const t0 = performance.now();
+    assert.throws(() => new GhostBill({ baseUrl: `${'/'.repeat(50000)}a` }), ValidationError);
+    assert.ok(performance.now() - t0 < 50);
   });
 
   it('validates safePathSegment against path traversal and special chars', () => {

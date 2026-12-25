@@ -7,7 +7,6 @@ PATCH /v1/customers/{id}    - Update customer (auth required)
 """
 
 import logging
-import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -23,6 +22,7 @@ from app.services.customer_service import (
     CustomerNotFoundError,
     CustomerValidationError,
     customer_service,
+    is_valid_email,
 )
 from app.utils.pagination import paginate_cursor, validate_cursor_params
 
@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_METADATA_KEYS = 20
 MAX_METADATA_KEY_LENGTH = 64
 MAX_METADATA_STRING_LENGTH = 1024
@@ -38,7 +37,7 @@ MAX_METADATA_DEPTH = 2
 
 
 def validate_email_value(value: str | None) -> str | None:
-    if value is not None and not EMAIL_PATTERN.match(value):
+    if value is not None and not is_valid_email(value):
         raise ValueError("Invalid email format.")
     return value
 

@@ -30,7 +30,12 @@ export function safePathSegment(value, name = 'id') {
 }
 
 function validateBaseUrl(baseUrl) {
-  const trimmed = String(baseUrl ?? '').trim().replace(/\/+$/, '');
+  let trimmed = String(baseUrl ?? '').trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  trimmed = trimmed.slice(0, end);
   if (!trimmed) {
     throw new ValidationError('GhostBill baseUrl cannot be empty.');
   }

@@ -36,8 +36,8 @@ SESSION_TOKEN_PREFIX: str = "gbs_"
 # Monero primary address: 95 chars, starts with 4
 MONERO_ADDRESS_REGEX = re.compile(r"^4[1-9A-HJ-NP-Za-km-z]{94}$")
 
-# Monero signature format: starts with SigV
-MONERO_SIGNATURE_REGEX = re.compile(r"^SigV\d+[A-Za-z0-9+/=]+$")
+MAX_SIGNATURE_LENGTH: int = 512
+_SIGNATURE_BODY_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
 
 
 # Address Validation
@@ -57,10 +57,14 @@ def validate_monero_address(address: str) -> bool:
 
 
 def validate_signature_format(signature: str) -> bool:
-    """Basic format check for Monero signature string."""
-    if not signature or not isinstance(signature, str):
+    """Linear-time bounded check for Monero SigV signatures."""
+    if not isinstance(signature, str) or len(signature) < 6 or len(signature) > MAX_SIGNATURE_LENGTH:
         return False
-    return bool(MONERO_SIGNATURE_REGEX.match(signature))
+    if not signature.startswith("SigV"):
+        return False
+    if not (signature[4].isascii() and signature[4].isdigit()):
+        return False
+    return all(ch in _SIGNATURE_BODY_CHARS for ch in signature[5:])
 
 
 # Nonce Management

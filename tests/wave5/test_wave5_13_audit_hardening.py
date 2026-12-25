@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import types
 import uuid
 from decimal import Decimal
@@ -12,11 +13,13 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
 from app.core.encryption import DecryptionError, decrypt_view_key
-from app.core.monero_auth import generate_nonce, validate_nonce
+from app.core.monero_auth import generate_nonce, validate_nonce, validate_signature_format
 from app.core.rate_limit import TIER_LIMITS, RateTier
 from app.db.models import Merchant, Payment, PaymentStatus, WebhookDelivery
 from app.dependencies import get_redis
 from app.middleware.rate_limiter import RateLimiterMiddleware
+from app.services.customer_service import CustomerService, CustomerValidationError
+from app.services.price_feed import PriceFeedService
 from app.services.webhook_service import webhook_service
 from app.tasks.detection_helpers import acquire_task_lease, release_task_lease
 
@@ -212,3 +215,50 @@ async def test_invalid_uuid_on_internal_trigger_returns_400(client):
         headers=internal_headers(),
     )
     assert resp.status_code == 400
+
+
+async def test_auth_verify_and_email_validators_resist_redos(client, service_merchant):
+    t0 = time.perf_counter()
+    assert validate_signature_format("SigV" + ("0" * 50000) + "!") is False
+    assert (time.perf_counter() - t0) < 0.05
+    assert validate_signature_format("SigV1" + ("A" * 88)) is True
+
+    resp = await client.post(
+        "/v1/auth/verify",
+        json={
+            "address": service_merchant["merchant"].monero_address,
+            "nonce": "test_nonce",
+            "signature": "SigV" + ("0" * 600),
+        },
+    )
+    assert resp.status_code == 422
+
+    t1 = time.perf_counter()
+    with pytest.raises(CustomerValidationError):
+        CustomerService._validate_email("a@" + ("a." * 10000) + " ")
+    assert (time.perf_counter() - t1) < 0.05
+    CustomerService._validate_email("user@sub.example.com")
+
+
+async def test_price_feed_falls_back_to_kraken_on_coingecko_failure():
+    redis = await get_redis()
+    service = PriceFeedService(redis)
+
+    async def _fail_coingecko():
+        return None
+
+    async def _fake_kraken():
+        return {
+            "usd": 387.5,
+            "eur": 361.2,
+            "timestamp": "2026-12-25T09:00:00+00:00",
+            "timestamp_unix": int(time.time()),
+            "source": "kraken",
+        }
+
+    service._fetch_coingecko = _fail_coingecko
+    service._fetch_kraken = _fake_kraken
+    result = await service.update_price()
+    assert result["source"] == "kraken"
+    assert result["stale"] is False
+    assert result["usd"] == 387.5

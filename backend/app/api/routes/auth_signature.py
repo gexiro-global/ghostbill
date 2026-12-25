@@ -63,10 +63,14 @@ class VerifyRequest(BaseModel):
     nonce: str = Field(
         ...,
         description="Nonce from /auth/nonce response",
+        min_length=1,
+        max_length=128,
     )
     signature: str = Field(
         ...,
         description="Signature from monero-wallet-cli 'sign' command",
+        min_length=6,
+        max_length=512,
     )
 
 
@@ -80,6 +84,8 @@ class LogoutRequest(BaseModel):
     session_token: str = Field(
         ...,
         description="Session token (gbs_...) to revoke",
+        min_length=1,
+        max_length=128,
     )
 
 

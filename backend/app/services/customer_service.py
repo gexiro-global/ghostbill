@@ -6,7 +6,6 @@ external_id uniqueness scoped per merchant.
 """
 
 import logging
-import re
 import uuid
 from typing import Any
 
@@ -21,9 +20,20 @@ logger = logging.getLogger(__name__)
 
 _UNSET = object()
 
-# Simple email regex (not exhaustive, just sanity check)
+MAX_EMAIL_LENGTH = 255
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def is_valid_email(value: str) -> bool:
+    """Linear-time bounded sanity check for customer email addresses."""
+    if not isinstance(value, str) or not value or len(value) > MAX_EMAIL_LENGTH:
+        return False
+    if any(ch.isspace() for ch in value):
+        return False
+    local, sep, domain = value.partition("@")
+    if not sep or not local or not domain or "@" in domain:
+        return False
+    parts = domain.split(".")
+    return len(parts) >= 2 and all(parts)
 
 
 # Exceptions
@@ -62,7 +72,7 @@ class CustomerService:
     @staticmethod
     def _validate_email(email: str | None) -> None:
         """Validate email format if provided."""
-        if email is not None and not _EMAIL_RE.match(email):
+        if email is not None and not is_valid_email(email):
             raise CustomerValidationError(f"Invalid email format: {email!r}")
 
     async def create_customer(

@@ -14,15 +14,22 @@ declare(strict_types=1);
 define( 'ABSPATH', __DIR__ . '/../ghostbill-woocommerce/' );
 define( 'GHOSTBILL_WC_VERSION', '0.1.0' );
 
+if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
+	class WC_Payment_Gateway {}
+}
+
 require_once ABSPATH . 'includes/class-ghostbill-api-client.php';
 require_once ABSPATH . 'includes/class-ghostbill-webhook-verifier.php';
 require_once ABSPATH . 'includes/class-ghostbill-webhook-handler.php';
+require_once ABSPATH . 'includes/class-wc-gateway-ghostbill.php';
 
 final class MockOrder {
 	private int $id;
 	private string $status = 'pending';
 	private bool $paid = false;
 	private ?string $transaction_id = null;
+	private string $total = '50.00';
+	private string $currency = 'USD';
 
 	/** @var array<string, mixed> */
 	private array $meta = array();
@@ -30,8 +37,23 @@ final class MockOrder {
 	/** @var array<int, string> */
 	public array $notes = array();
 
-	public function __construct( int $id = 101 ) {
-		$this->id = $id;
+	public function __construct( int $id = 101, string $total = '50.00', string $currency = 'USD' ) {
+		$this->id       = $id;
+		$this->total    = $total;
+		$this->currency = $currency;
+	}
+
+	public function get_total(): string {
+		return $this->total;
+	}
+
+	public function get_currency(): string {
+		return $this->currency;
+	}
+
+	public function set_total_and_currency( string $total, string $currency ): void {
+		$this->total    = $total;
+		$this->currency = $currency;
 	}
 
 	public function get_id(): int {
@@ -525,6 +547,59 @@ $epoch_ok  = GhostBill_Webhook_Verifier::verify(
 	$now
 );
 gb_assert( 'v2' === $epoch_ok['version'], 'v2 accepts integer Unix epoch timestamps' );
+
+// --- 4. M3 invoice reuse guard & authoritative paid verification tests ---
+$reuse_order = new MockOrder( 601, '100.00', 'USD' );
+$reuse_order->update_meta_data( '_ghostbill_invoice_id', 'inv-601' );
+$reuse_order->update_meta_data( '_ghostbill_expires_at', gmdate( 'c', $now + 600 ) );
+$reuse_order->update_meta_data( '_ghostbill_order_total', '100.00' );
+$reuse_order->update_meta_data( '_ghostbill_order_currency', 'USD' );
+gb_assert( WC_Gateway_GhostBill::can_reuse_existing_invoice( $reuse_order, $now ), 'Unchanged total/currency reuses active invoice' );
+
+$reuse_order->set_total_and_currency( '125.00', 'USD' );
+gb_assert( ! WC_Gateway_GhostBill::can_reuse_existing_invoice( $reuse_order, $now ), 'Changed order total invalidates cached invoice reuse' );
+
+$reuse_order->set_total_and_currency( '100.00', 'EUR' );
+gb_assert( ! WC_Gateway_GhostBill::can_reuse_existing_invoice( $reuse_order, $now ), 'Changed order currency invalidates cached invoice reuse' );
+
+$verify_fail_order = new MockOrder( 602, '100.00', 'USD' );
+$verify_fail_order->update_meta_data( '_ghostbill_amount_atomic', '500000000000' );
+gb_assert_throws(
+	GhostBill_API_Exception::class,
+	static function () use ( $verify_fail_order ) {
+		GhostBill_Webhook_Handler::process_verified_event(
+			$verify_fail_order,
+			array(
+				'event'       => 'invoice.paid',
+				'delivery_id' => 'deliv-auth-fail',
+				'payload'     => array(
+					'event'   => 'invoice.paid',
+					'invoice' => array( 'id' => 'inv-602' ),
+				),
+			),
+			static fn( string $id ): array => array( 'id' => $id, 'status' => 'pending', 'amount_atomic' => 500000000000 )
+		);
+	},
+	'Authoritative invoice status mismatch rejects invoice.paid before payment_complete'
+);
+gb_assert( ! $verify_fail_order->is_paid(), 'Order stays unpaid when authoritative verification fails' );
+
+$verify_ok_order = new MockOrder( 603, '100.00', 'USD' );
+$verify_ok_order->update_meta_data( '_ghostbill_amount_atomic', '500000000000' );
+$verify_res = GhostBill_Webhook_Handler::process_verified_event(
+	$verify_ok_order,
+	array(
+		'event'       => 'invoice.paid',
+		'delivery_id' => 'deliv-auth-ok',
+		'payload'     => array(
+			'event'   => 'invoice.paid',
+			'invoice' => array( 'id' => 'inv-603' ),
+			'payment' => array( 'tx_hash' => 'tx_auth_603', 'confirmations' => 10 ),
+		),
+	),
+	static fn( string $id ): array => array( 'id' => $id, 'status' => 'paid', 'amount_atomic' => 500000000000 )
+);
+gb_assert( 'processed' === $verify_res['status'] && $verify_ok_order->is_paid(), 'Authoritative paid invoice fulfills order' );
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

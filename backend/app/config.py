@@ -1,5 +1,6 @@
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
+from ipaddress import ip_network
 from pathlib import Path
 
 from pydantic import Field, model_validator
@@ -74,6 +75,11 @@ class Settings(BaseSettings):
     onion_api: str = ""
     onion_dashboard: str = ""
 
+    # Network & retention policy
+    trusted_proxies: str = "127.0.0.1,::1"
+    tor_bridge_cidrs: str = ""
+    invoice_retention_hours: int = Field(default=720, ge=1)
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.app_env.lower() == "production" and (not self.secret_key or not self.master_encryption_key):
@@ -86,6 +92,19 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @property
+    def trusted_proxy_set(self) -> frozenset[str]:
+        return frozenset(part.strip() for part in self.trusted_proxies.split(",") if part.strip())
+
+    @property
+    def tor_bridge_networks(self) -> tuple:
+        nets = []
+        for raw in self.tor_bridge_cidrs.split(","):
+            item = raw.strip()
+            if item:
+                nets.append(ip_network(item, strict=False))
+        return tuple(nets)
 
     @property
     def redis_dsn(self) -> str:

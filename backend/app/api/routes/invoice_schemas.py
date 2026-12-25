@@ -1,8 +1,20 @@
 """Invoice Pydantic schemas - request and response models."""
 
+from decimal import Decimal, InvalidOperation
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.routes.subscription_schemas import validate_metadata_value
+
+RESERVED_INVOICE_METADATA_KEYS = frozenset(
+    {
+        "prepay",
+        "periods",
+        "discount_pct",
+        "per_period_amount_atomic",
+        "per_period_amount_xmr",
+    }
+)
 
 # Request schemas
 
@@ -31,11 +43,24 @@ class InvoiceCreateRequest(BaseModel):
         description="Merchant-defined metadata (JSONB)",
     )
 
+    @field_validator("amount_xmr")
+    @classmethod
+    def validate_amount_xmr(cls, value: str) -> str:
+        try:
+            parsed = Decimal(str(value))
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValueError("amount_xmr must be a valid decimal string.") from exc
+        if not parsed.is_finite() or parsed <= 0:
+            raise ValueError("amount_xmr must be a finite positive decimal number.")
+        return value
+
     @field_validator("metadata")
     @classmethod
     def validate_metadata(cls, value: dict | None) -> dict | None:
         if value is not None:
             validate_metadata_value(value)
+            if any(isinstance(k, str) and k.lower() in RESERVED_INVOICE_METADATA_KEYS for k in value):
+                raise ValueError("metadata contains reserved subscription prepay keys.")
         return value
 
 

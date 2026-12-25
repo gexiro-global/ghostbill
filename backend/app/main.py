@@ -156,20 +156,60 @@ app.include_router(license_public_router, prefix=settings.api_prefix)
 app.include_router(pay_page_router)
 
 
+_SWEEP_STALE_SECONDS = 300
+
+
 @app.get("/health")
 async def health_check():
-    """Health check including block detection metrics."""
+    """Liveness check including Redis connectivity and detection sweep age."""
     from app.tasks.detection_helpers import get_health_metrics
 
     detection = await get_health_metrics()
+    sweep_age = detection.get("sweep_age_seconds")
+    is_degraded = (not detection.get("redis_ok", False)) or (sweep_age is not None and sweep_age > _SWEEP_STALE_SECONDS)
 
     return JSONResponse(
         content={
-            "status": "healthy",
+            "status": "degraded" if is_degraded else "healthy",
             "app": settings.app_name,
             "version": settings.app_version,
             "detection": detection,
         }
+    )
+
+
+@app.get("/ready")
+async def readiness_check():
+    """Readiness check verifying Redis, PostgreSQL, and active detection sweep freshness."""
+    from sqlalchemy import text
+
+    from app.tasks.detection_helpers import get_health_metrics
+
+    reasons: list[str] = []
+    try:
+        redis = await get_redis()
+        await redis.ping()
+    except Exception:
+        reasons.append("redis_unavailable")
+
+    try:
+        async with async_session() as db:
+            await db.execute(text("SELECT 1"))
+    except Exception:
+        reasons.append("db_unavailable")
+
+    detection = await get_health_metrics()
+    sweep_age = detection.get("sweep_age_seconds")
+    if sweep_age is not None and sweep_age > _SWEEP_STALE_SECONDS:
+        reasons.append("detection_sweep_stale")
+
+    if reasons:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "reasons": reasons, "detection": detection},
+        )
+    return JSONResponse(
+        content={"status": "ready", "detection": detection},
     )
 
 

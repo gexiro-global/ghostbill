@@ -389,6 +389,12 @@ async def retry_dlq_entry(
     if target_merchant is None or not target_merchant.webhook_url:
         raise HTTPException(status_code=400, detail="Merchant has no webhook URL.")
 
+    from app.core.tor_proxy import tor_proxy
+
+    url_valid, url_error = await tor_proxy.validate_webhook_url_async(target_merchant.webhook_url)
+    if not url_valid:
+        raise HTTPException(status_code=400, detail=url_error or "Merchant webhook URL rejected by policy.")
+
     new_delivery = WebhookDelivery(
         id=uuid.uuid4(),
         merchant_id=dlq_entry.merchant_id,

@@ -1,7 +1,7 @@
 === GhostBill Monero Gateway for WooCommerce ===
 Contributors: gexiroglobal
-Tags: monero, xmr, crypto, payment-gateway, woocommerce, non-custodial, privacy
-Requires at least: 6.4
+Tags: monero, xmr, crypto, woocommerce, non-custodial
+Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 8.1
 Stable tag: 0.1.0

@@ -102,20 +102,39 @@ async def release_task_lease(task_name: str, token: str | None, redis_client: An
 
 
 async def get_health_metrics() -> dict:
-    """Read detection health metrics from Redis (for /health endpoint)."""
+    """Read detection health metrics and sweep age from Redis (for /health and /ready)."""
+    from datetime import datetime, timezone
+
     try:
         r = await _get_redis()
         height = await r.get(REDIS_HEIGHT_KEY)
         last_sweep = await r.get(REDIS_LAST_SWEEP_KEY)
         blocks_behind = await r.get(REDIS_BLOCKS_BEHIND_KEY)
+        sweep_age_seconds: int | None = None
+        if last_sweep:
+            try:
+                parsed = datetime.fromisoformat(str(last_sweep))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                sweep_age_seconds = max(0, int((datetime.now(timezone.utc) - parsed).total_seconds()))
+            except ValueError:
+                sweep_age_seconds = None
         return {
+            "redis_ok": True,
             "last_scanned_height": int(height) if height else None,
             "last_sweep_at": last_sweep,
+            "sweep_age_seconds": sweep_age_seconds,
             "blocks_behind": int(blocks_behind) if blocks_behind else None,
         }
-    except Exception:
-        logger.warning("Failed to read detection health metrics")
-        return {"last_scanned_height": None, "last_sweep_at": None, "blocks_behind": None}
+    except Exception as exc:
+        logger.warning("Failed to read detection health metrics (%s): %s", type(exc).__name__, exc)
+        return {
+            "redis_ok": False,
+            "last_scanned_height": None,
+            "last_sweep_at": None,
+            "sweep_age_seconds": None,
+            "blocks_behind": None,
+        }
 
 
 async def load_merchant(db: AsyncSession, merchant_id) -> Merchant | None:

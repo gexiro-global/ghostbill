@@ -14,7 +14,7 @@ Algorithm (sorted set per identifier):
 import logging
 import time
 from enum import Enum
-from ipaddress import ip_address, ip_network
+from ipaddress import ip_address
 
 from redis.asyncio import Redis
 
@@ -236,13 +236,18 @@ def get_identifier_for_key(api_key_hash: str) -> str:
     return api_key_hash[:16]
 
 
-_TOR_BRIDGE_NETWORKS = (ip_network("172.16.0.0/12"),)
-
-
-def detect_tor_request(request_ip: str) -> bool:
-    """Detect if request arrives via Tor loopback or Docker bridge proxy."""
+def detect_tor_request(
+    request_ip: str,
+    *,
+    host: str = "",
+    tor_networks: tuple = (),
+) -> bool:
+    """Detect if request arrives via Tor loopback proxy, .onion host, or configured Tor CIDRs."""
+    host_only = host.split(":", 1)[0].strip().rstrip(".").lower() if host else ""
+    if host_only.endswith(".onion"):
+        return True
     try:
         addr = ip_address(request_ip)
     except ValueError:
         return False
-    return addr.is_loopback or any(addr in net for net in _TOR_BRIDGE_NETWORKS)
+    return addr.is_loopback or any(addr in net for net in tor_networks)

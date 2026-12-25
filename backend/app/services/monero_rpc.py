@@ -82,6 +82,7 @@ class MoneroRPC:
             self._client = httpx.AsyncClient(
                 auth=self._auth,
                 timeout=httpx.Timeout(30.0, connect=10.0),
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10, keepalive_expiry=30.0),
             )
         return self._client
 
@@ -158,9 +159,8 @@ class MoneroRPC:
                     wait,
                 )
                 if attempt < MAX_RETRIES - 1:
+                    # Keep shared client open so retry backoff does not abort concurrent RPC calls.
                     await asyncio.sleep(wait)
-                    # Force new client on connection errors
-                    await self.close()
 
         raise MoneroRPCConnectionError(f"wallet-rpc {method} failed after {MAX_RETRIES} retries: {last_exception}")
 

@@ -116,7 +116,7 @@ async def list_payments(
         limit=limit,
         starting_after=starting_after,
         ending_before=ending_before,
-        tenant_filter=Invoice.merchant_id == merchant.id,
+        tenant_filter=Payment.invoice.has(Invoice.merchant_id == merchant.id),
     )
 
     return PaymentCursorResponse(

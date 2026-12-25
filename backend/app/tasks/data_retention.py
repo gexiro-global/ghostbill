@@ -2,7 +2,7 @@
 Data retention background task.
 
 Runs every hour, cleans up old data per retention policy:
-- Expired/cancelled invoices: 48 hours after expiry/cancellation
+- Expired/cancelled invoices: configurable via INVOICE_RETENTION_HOURS (default 720h / 30 days)
 - Webhook delivery logs: 30 days
 - Audit log entries: 90 days
 - Payments: NEVER deleted (blockchain record, legal compliance)
@@ -17,13 +17,14 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.session import async_session
 from app.tasks.detection_helpers import acquire_task_lease, release_task_lease
 
 logger = logging.getLogger(__name__)
 
 # Retention periods
-INVOICE_RETENTION_HOURS = 48  # Expired/cancelled invoices
+INVOICE_RETENTION_HOURS = settings.invoice_retention_hours  # Default 720h (30 days)
 WEBHOOK_RETENTION_DAYS = 30  # Webhook delivery logs
 AUDIT_RETENTION_DAYS = 90  # Audit log entries
 BATCH_SIZE = 500  # Max rows per DELETE
@@ -38,31 +39,9 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
     Related invoice_addresses are cascade-deleted by FK.
     Invoices with payments or active webhook delivery logs are NOT deleted.
     """
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=INVOICE_RETENTION_HOURS)
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=settings.invoice_retention_hours)
 
-    addresses = await db.execute(
-        text("""
-            DELETE FROM invoice_addresses
-            WHERE invoice_id IN (
-                SELECT i.id FROM invoices i
-                LEFT JOIN payments p ON p.invoice_id = i.id
-                LEFT JOIN subscription_payments sp ON sp.invoice_id = i.id
-                LEFT JOIN subscription_renewal_events sre ON sre.invoice_id = i.id
-                LEFT JOIN subscriptions s ON s.prepay_invoice_id = i.id
-                LEFT JOIN webhook_deliveries wd ON wd.invoice_id = i.id
-                WHERE i.status IN ('expired', 'cancelled')
-                AND i.updated_at < :cutoff
-                AND p.id IS NULL
-                AND sp.id IS NULL
-                AND sre.id IS NULL
-                AND s.id IS NULL
-                AND wd.id IS NULL
-                ORDER BY i.id
-                LIMIT :batch_size
-            )
-        """),
-        {"cutoff": cutoff, "batch_size": BATCH_SIZE},
-    )
+    # Single atomic parent delete; invoice_addresses rows cascade via ON DELETE CASCADE FK.
     invoices = await db.execute(
         text("""
             DELETE FROM invoices
@@ -86,7 +65,7 @@ async def _cleanup_expired_invoices(db: AsyncSession) -> int:
         """),
         {"cutoff": cutoff, "batch_size": BATCH_SIZE},
     )
-    return (addresses.rowcount or 0) + (invoices.rowcount or 0)
+    return invoices.rowcount or 0
 
 
 async def _cleanup_webhook_logs(db: AsyncSession) -> int:

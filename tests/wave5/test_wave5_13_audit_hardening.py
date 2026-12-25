@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
 from app.core.encryption import DecryptionError, decrypt_view_key
-from app.core.monero_auth import generate_nonce, validate_nonce, validate_signature_format
+from app.core.monero_auth import NONCE_PREFIX, generate_nonce, validate_nonce, validate_signature_format
 from app.core.rate_limit import TIER_LIMITS, RateTier
 from app.db.models import Merchant, Payment, PaymentStatus, WebhookDelivery
 from app.dependencies import get_redis
@@ -58,12 +58,13 @@ async def test_bridge_ip_172_23_is_rate_limited_and_cannot_spoof_xff():
     async def ok_next(_request):
         return PlainTextResponse("ok")
 
+    ip_key = "ratelimit:unauthenticated:ip:172.23.0.1"
     tor_key = "ratelimit:tor_unauthenticated:tor_shared"
+    ip_auth_key = "ratelimit:growth:ip_auth:172.23.0.1"
     session_token = f"gbs_{uuid.uuid4().hex}{uuid.uuid4().hex}"
-    session_key = f"ratelimit:starter:{session_token[:16]}"
-    await redis.delete(tor_key, session_key)
+    await redis.delete(ip_key, tor_key, ip_auth_key, "ratelimit:auth_fail:172.23.0.1")
     try:
-        limit = TIER_LIMITS[RateTier.TOR_UNAUTHENTICATED]
+        limit = TIER_LIMITS[RateTier.UNAUTHENTICATED]
         for idx in range(limit):
             req = types.SimpleNamespace(
                 url=types.SimpleNamespace(path="/v1/price"),
@@ -88,6 +89,18 @@ async def test_bridge_ip_172_23_is_rate_limited_and_cannot_spoof_xff():
         blocked = await middleware.dispatch(blocked_req, ok_next)
         assert blocked.status_code == 429
 
+        onion_req = types.SimpleNamespace(
+            url=types.SimpleNamespace(path="/v1/price"),
+            method="GET",
+            headers={"host": "exampleonionservice.onion"},
+            client=types.SimpleNamespace(host="172.23.0.2"),
+            app=types.SimpleNamespace(state=types.SimpleNamespace(redis=redis)),
+            state=types.SimpleNamespace(),
+        )
+        onion_resp = await middleware.dispatch(onion_req, ok_next)
+        assert onion_resp.status_code == 200
+        assert onion_resp.headers["X-RateLimit-Limit"] == str(TIER_LIMITS[RateTier.TOR_UNAUTHENTICATED])
+
         session_req = types.SimpleNamespace(
             url=types.SimpleNamespace(path="/v1/merchants/me"),
             method="GET",
@@ -99,7 +112,7 @@ async def test_bridge_ip_172_23_is_rate_limited_and_cannot_spoof_xff():
         session_resp = await middleware.dispatch(session_req, ok_next)
         assert session_resp.status_code == 200
     finally:
-        await redis.delete(tor_key, session_key)
+        await redis.delete(ip_key, tor_key, ip_auth_key, "ratelimit:auth_fail:172.23.0.1")
         await redis.delete(f"rate:merchant:{session_token[:16]}:read")
 
 
@@ -112,7 +125,7 @@ async def test_atomic_nonce_allows_at_most_one_consumer():
         successes = [ok for ok, _ in results if ok]
         assert len(successes) == 1
     finally:
-        await redis.delete(f"monero_nonce:{nonce}")
+        await redis.delete(f"{NONCE_PREFIX}{nonce}")
 
 
 async def test_merchant_viewkey_aad_and_ssrf_url_validation(client, db_session, service_merchant):

@@ -2,13 +2,13 @@
 Contributors: gexiro
 Tags: monero, xmr, crypto, woocommerce, non-custodial
 Requires at least: 6.5
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 0.1.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Accept non-custodial Monero (XMR) payments directly into your own wallet via GhostBill with 0% gateway fees, HPOS, Block Checkout, and HMAC-SHA256 webhooks.
+Accept non-custodial Monero (XMR) payments directly to your wallet via GhostBill with 0% gateway fees, HPOS, and Block Checkout.
 
 == Description ==
 
@@ -25,7 +25,7 @@ Key features:
 
 == Installation ==
 
-1. Download `ghostbill-woocommerce-0.1.0.zip` from the GhostBill GitHub Releases page.
+1. Download `ghostbill-for-woocommerce-0.1.0.zip` from the GhostBill GitHub Releases page.
 2. In WordPress Admin, navigate to Plugins -> Add New -> Upload Plugin and upload the ZIP file.
 3. Activate **GhostBill Monero Gateway for WooCommerce**.
 4. Open WooCommerce -> Settings -> Payments -> GhostBill (Monero XMR).
@@ -61,8 +61,8 @@ When a customer places an order using Monero (XMR), the plugin sends the order t
 == Screenshots ==
 
 1. WooCommerce Payments settings showing GhostBill API Base URL, Public Checkout URL override, and HMAC Webhook URL configuration.
-2. Block Checkout and Classic Checkout payment method selection displaying real-time USD/EUR-to-XMR conversion.
-3. Hosted GhostBill subaddress payment view and automatic order confirmation status after Monero network confirmations.
+2. WooCommerce Block Checkout showing Monero (XMR) payment selection with zero-custody checkout description.
+3. WooCommerce Order Received page displaying inline Monero (XMR) payment details, exact XMR amount, and dedicated subaddress.
 
 == Changelog ==
 

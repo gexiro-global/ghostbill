@@ -110,7 +110,7 @@ class GhostBill_Webhook_Handler {
 			return new WP_REST_Response( array( 'error' => 'Invalid invoice identifier in webhook.' ), 400 );
 		}
 
-		$order = self::find_order_by_invoice_id( $invoice_id );
+		$order = self::find_order_by_invoice_id( $invoice_id, $payload );
 		if ( null === $order ) {
 			return new WP_REST_Response(
 				array(
@@ -348,7 +348,7 @@ class GhostBill_Webhook_Handler {
 		}
 		$remote_status = (string) ( $remote['status'] ?? '' );
 		if ( ! in_array( $remote_status, array( 'paid', 'overpaid' ), true ) ) {
-			throw new GhostBill_API_Exception( 'Authoritative invoice status is not settled: ' . $remote_status, 409 );
+			throw new GhostBill_API_Exception( 'Authoritative invoice status is not settled: ' . esc_html( $remote_status ), 409 );
 		}
 		$expected_atomic = (string) $order->get_meta( '_ghostbill_amount_atomic' );
 		if ( '' !== $expected_atomic && isset( $remote['amount_atomic'] ) && (int) $remote['amount_atomic'] < (int) $expected_atomic ) {
@@ -358,8 +358,25 @@ class GhostBill_Webhook_Handler {
 
 	/**
 	 * Find the unique WooCommerce order tied to a GhostBill invoice ID using HPOS-safe CRUD.
+	 *
+	 * @param string               $invoice_id GhostBill invoice identifier.
+	 * @param array<string, mixed> $payload    Verified webhook payload for O(1) order_id lookup when present.
 	 */
-	private static function find_order_by_invoice_id( string $invoice_id ): ?WC_Order {
+	private static function find_order_by_invoice_id( string $invoice_id, array $payload = array() ): ?WC_Order {
+		$meta_order_id = '';
+		if ( isset( $payload['invoice']['metadata']['order_id'] ) && is_scalar( $payload['invoice']['metadata']['order_id'] ) ) {
+			$meta_order_id = trim( (string) $payload['invoice']['metadata']['order_id'] );
+		} elseif ( isset( $payload['metadata']['order_id'] ) && is_scalar( $payload['metadata']['order_id'] ) ) {
+			$meta_order_id = trim( (string) $payload['metadata']['order_id'] );
+		}
+
+		if ( '' !== $meta_order_id && ctype_digit( $meta_order_id ) && function_exists( 'wc_get_order' ) ) {
+			$candidate = wc_get_order( absint( $meta_order_id ) );
+			if ( $candidate instanceof WC_Order && (string) $candidate->get_meta( '_ghostbill_invoice_id' ) === $invoice_id ) {
+				return $candidate;
+			}
+		}
+
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			return null;
 		}
@@ -368,7 +385,7 @@ class GhostBill_Webhook_Handler {
 			array(
 				'limit'      => 1,
 				'return'     => 'objects',
-				'meta_query' => array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Fallback HPOS-safe lookup when webhook metadata omits order_id; bounded to limit=1.
 					array(
 						'key'     => '_ghostbill_invoice_id',
 						'value'   => $invoice_id,

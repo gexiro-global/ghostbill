@@ -63,8 +63,8 @@ final class GhostBill_Blocks_Support extends AbstractPaymentMethodType {
 	 */
 	public function get_payment_method_data(): array {
 		return array(
-			'title'       => (string) ( $this->settings['title'] ?? __( 'Monero (XMR)', 'ghostbill-woocommerce' ) ),
-			'description' => (string) ( $this->settings['description'] ?? __( 'Pay privately in Monero (XMR) via GhostBill.', 'ghostbill-woocommerce' ) ),
+			'title'       => (string) ( $this->settings['title'] ?? __( 'Monero (XMR)', 'ghostbill-for-woocommerce' ) ),
+			'description' => (string) ( $this->settings['description'] ?? __( 'Pay privately in Monero (XMR) via GhostBill.', 'ghostbill-for-woocommerce' ) ),
 			'supports'    => array( 'products' ),
 		);
 	}

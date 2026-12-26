@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-define( 'ABSPATH', __DIR__ . '/../ghostbill-woocommerce/' );
+define( 'ABSPATH', __DIR__ . '/../ghostbill-for-woocommerce/' );
 define( 'GHOSTBILL_WC_VERSION', '0.1.0' );
 
 if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
@@ -75,6 +75,22 @@ if ( ! function_exists( 'register_rest_route' ) ) {
 			'route'     => $route,
 			'args'      => $args,
 		);
+	}
+}
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( string $url, int $component = -1 ) {
+		return parse_url( $url, $component );
+	}
+}
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'absint' ) ) {
+	/** @param mixed $maybeint */
+	function absint( $maybeint ): int {
+		return abs( (int) $maybeint );
 	}
 }
 
@@ -719,6 +735,33 @@ $perm_expired = GhostBill_Webhook_Handler::verify_rest_permission(
 	)
 );
 gb_assert( $perm_expired instanceof WP_Error && 401 === ( $perm_expired->get_error_data()['status'] ?? 0 ), 'verify_rest_permission rejects expired replay timestamp with 401' );
+
+$caught_redirect_status = 0;
+try {
+	$redirect_client->get_invoice( 'inv-100' );
+} catch ( GhostBill_API_Exception $e ) {
+	$caught_redirect_status = $e->get_http_status();
+}
+gb_assert( 302 === $caught_redirect_status, 'Redirect exception preserves integer HTTP 302 status via absint()' );
+
+$err_client = new GhostBill_API_Client(
+	'https://ghostbill.example',
+	'gb_live_secret_token',
+	10,
+	static fn() => array( 'status' => 400, 'body' => '{"detail":"<script>bad</script>"}' )
+);
+$caught_err_status  = 0;
+$caught_err_message = '';
+try {
+	$err_client->get_invoice( 'inv-100' );
+} catch ( GhostBill_API_Exception $e ) {
+	$caught_err_status  = $e->get_http_status();
+	$caught_err_message = $e->getMessage();
+}
+gb_assert(
+	400 === $caught_err_status && false === strpos( $caught_err_message, '<script>' ) && false !== strpos( $caught_err_message, '&lt;script&gt;' ),
+	'HTTP 400 API exception escapes detail HTML cleanly'
+);
 
 $gb_test_options['woocommerce_ghostbill_settings']['webhook_secret'] = '';
 $perm_empty = GhostBill_Webhook_Handler::verify_rest_permission(

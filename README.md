@@ -50,7 +50,7 @@ Custodial gateways charge 0.5-2% per transaction and retain custody risk. Genera
 | Subscription States | 6 states: `active`, `paused`, `past_due`, `cancelled`, `expired`, `trialing` |
 | Webhooks | 22 HMAC-SHA256 signed event types, replay headers, 7 retries over 38h, Dead Letter Queue |
 | Pagination & Auth | Stripe-style cursor pagination, `gb_live_`/`gb_test_` bcrypt keys, optional wallet signature auth |
-| Client Tooling | CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill`](ghostbill-python/README.md) ([PyPI](https://pypi.org/project/ghostbill/), `Apache-2.0`), Node.js/TS SDK [`@gexiro/ghostbill`](ghostbill-node/README.md) ([npm](https://www.npmjs.com/package/@gexiro/ghostbill), `Apache-2.0`), [WooCommerce Plugin](integrations/woocommerce/ghostbill-woocommerce/README.md) (`GPL-3.0-or-later`), [WHMCS Module](integrations/whmcs/ghostbill-whmcs/README.md) (`Apache-2.0`), and [Examples](examples/README.md) |
+| Client Tooling | CLI (`cli/ghostbill-cli.py`), Python SDK [`ghostbill`](ghostbill-python/README.md) ([PyPI](https://pypi.org/project/ghostbill/), `Apache-2.0`), Node.js/TS SDK [`@gexiro/ghostbill`](ghostbill-node/README.md) ([npm](https://www.npmjs.com/package/@gexiro/ghostbill), `Apache-2.0`), [WooCommerce Plugin](integrations/woocommerce/ghostbill-for-woocommerce/README.md) (`GPL-3.0-or-later`), [WHMCS Module](integrations/whmcs/ghostbill-whmcs/README.md) (`Apache-2.0`), and [Examples](examples/README.md) |
 | Container Footprint | 4 core Docker services (`postgres`, `redis`, `backend`, `walletrpc`); pre-built [`ghcr.io/gexiro-global/ghostbill:latest`](https://github.com/gexiro-global/ghostbill/pkgs/container/ghostbill) (`linux/amd64`, `linux/arm64`, SLSA attested) |
 
 ---
@@ -126,7 +126,7 @@ Client / Checkout  -->  FastAPI Core (:8000 / .onion)
 | [Clearnet Setup](docs/clearnet-setup.md) | Optional nginx reverse proxy, TLS, and Cloudflare configuration |
 | [Upgrade Guide](docs/UPGRADE.md) | Migrations, verification, and rollback procedures |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnosing node sync, wallet-rpc, webhook, and subscription issues |
-| [WooCommerce Gateway Plugin](integrations/woocommerce/ghostbill-woocommerce/README.md) | WordPress / WooCommerce HPOS & Block Checkout Monero plugin |
+| [WooCommerce Gateway Plugin](integrations/woocommerce/ghostbill-for-woocommerce/README.md) | WordPress / WooCommerce HPOS & Block Checkout Monero plugin |
 | [WHMCS Gateway Module](integrations/whmcs/ghostbill-whmcs/README.md) | WHMCS 8.x Monero hosting & VPN payment gateway module |
 | [Node.js / TypeScript SDK](ghostbill-node/README.md) | Zero-dependency ESM client & webhook verifier `@gexiro/ghostbill` (on [npm](https://www.npmjs.com/package/@gexiro/ghostbill)) |
 | [Changelog](CHANGELOG.md) | Release history |
@@ -138,7 +138,7 @@ Client / Checkout  -->  FastAPI Core (:8000 / .onion)
 - Core server, CLI, and migrations: [AGPL-3.0](LICENSE)
 - Python SDK (`ghostbill-python/`): [Apache-2.0](ghostbill-python/LICENSE)
 - Node.js / TypeScript SDK (`ghostbill-node/`): [Apache-2.0](ghostbill-node/LICENSE)
-- WooCommerce Gateway Plugin (`integrations/woocommerce/ghostbill-woocommerce/`): [GPL-3.0-or-later](integrations/woocommerce/ghostbill-woocommerce/LICENSE)
+- WooCommerce Gateway Plugin (`integrations/woocommerce/ghostbill-for-woocommerce/`): [GPL-3.0-or-later](integrations/woocommerce/ghostbill-for-woocommerce/LICENSE)
 - WHMCS Gateway Module (`integrations/whmcs/ghostbill-whmcs/`): [Apache-2.0](integrations/whmcs/ghostbill-whmcs/LICENSE)
 - Vulnerability reporting: see [SECURITY.md](SECURITY.md) or [https://ghostbill.org/security](https://ghostbill.org/security)
 

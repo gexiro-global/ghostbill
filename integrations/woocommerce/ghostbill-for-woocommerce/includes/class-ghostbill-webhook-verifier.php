@@ -87,8 +87,8 @@ class GhostBill_Webhook_Verifier {
 
 		try {
 			$payload = json_decode( $raw_body, true, 512, JSON_THROW_ON_ERROR );
-		} catch ( JsonException $e ) {
-			throw new GhostBill_Webhook_Exception( 'Invalid JSON webhook payload.', 0, $e );
+		} catch ( JsonException ) {
+			throw new GhostBill_Webhook_Exception( 'Invalid JSON webhook payload.' );
 		}
 
 		if ( ! is_array( $payload ) ) {
@@ -148,8 +148,8 @@ class GhostBill_Webhook_Verifier {
 		try {
 			$dt = new DateTimeImmutable( $timestamp );
 			return $dt->getTimestamp();
-		} catch ( Exception $e ) {
-			throw new GhostBill_Webhook_Exception( 'Invalid X-GhostBill-Timestamp format.', 0, $e );
+		} catch ( Exception ) {
+			throw new GhostBill_Webhook_Exception( 'Invalid X-GhostBill-Timestamp format.' );
 		}
 	}
 }

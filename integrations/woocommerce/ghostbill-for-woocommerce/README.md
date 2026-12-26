@@ -39,8 +39,8 @@ Official non-custodial Monero (`XMR`) payment gateway plugin for WordPress (`6.4
 
 ## Installation
 
-1. Download `ghostbill-woocommerce-0.1.0.zip` from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases) (or zip the `integrations/woocommerce/ghostbill-woocommerce/` directory).
-2. In WordPress Admin go to **Plugins -> Add New Plugin -> Upload Plugin** and upload `ghostbill-woocommerce-0.1.0.zip`.
+1. Download `ghostbill-for-woocommerce-0.1.0.zip` from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases) (or zip the `integrations/woocommerce/ghostbill-for-woocommerce/` directory).
+2. In WordPress Admin go to **Plugins -> Add New Plugin -> Upload Plugin** and upload `ghostbill-for-woocommerce-0.1.0.zip`.
 3. Activate the plugin, then configure **WooCommerce -> Settings -> Payments -> GhostBill (Monero XMR)**.
 4. Copy the displayed Webhook URL (`https://your-store.example/wp-json/ghostbill/v1/webhook`) into your GhostBill merchant `webhook_url` (`PATCH /v1/merchants/me` or Merchant Dashboard).
 

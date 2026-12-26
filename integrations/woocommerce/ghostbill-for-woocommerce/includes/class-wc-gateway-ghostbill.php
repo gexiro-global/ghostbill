@@ -20,8 +20,8 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 
 	public function __construct() {
 		$this->id                 = 'ghostbill';
-		$this->method_title       = __( 'GhostBill (Monero XMR)', 'ghostbill-woocommerce' );
-		$this->method_description = __( 'Accept non-custodial Monero (XMR) payments directly into your own wallet with 0% transaction fees.', 'ghostbill-woocommerce' );
+		$this->method_title       = __( 'GhostBill (Monero XMR)', 'ghostbill-for-woocommerce' );
+		$this->method_description = __( 'Accept non-custodial Monero (XMR) payments directly into your own wallet with 0% transaction fees.', 'ghostbill-for-woocommerce' );
 		$this->has_fields         = false;
 		$this->supports           = array( 'products' );
 
@@ -48,93 +48,93 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 	public function init_form_fields(): void {
 		$this->form_fields = array(
 			'enabled'             => array(
-				'title'   => __( 'Enable/Disable', 'ghostbill-woocommerce' ),
+				'title'   => __( 'Enable/Disable', 'ghostbill-for-woocommerce' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Enable GhostBill Monero (XMR) payments', 'ghostbill-woocommerce' ),
+				'label'   => __( 'Enable GhostBill Monero (XMR) payments', 'ghostbill-for-woocommerce' ),
 				'default' => 'no',
 			),
 			'title'               => array(
-				'title'       => __( 'Checkout Title', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Checkout Title', 'ghostbill-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'Payment method title shown to customers during checkout.', 'ghostbill-woocommerce' ),
-				'default'     => __( 'Monero (XMR)', 'ghostbill-woocommerce' ),
+				'description' => __( 'Payment method title shown to customers during checkout.', 'ghostbill-for-woocommerce' ),
+				'default'     => __( 'Monero (XMR)', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'description'         => array(
-				'title'       => __( 'Checkout Description', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Checkout Description', 'ghostbill-for-woocommerce' ),
 				'type'        => 'textarea',
-				'description' => __( 'Shown beneath the payment method radio option at checkout.', 'ghostbill-woocommerce' ),
-				'default'     => __( 'Pay privately in Monero (XMR) directly to merchant subaddress. Zero custody, 0% gateway fees.', 'ghostbill-woocommerce' ),
+				'description' => __( 'Shown beneath the payment method radio option at checkout.', 'ghostbill-for-woocommerce' ),
+				'default'     => __( 'Pay privately in Monero (XMR) directly to merchant subaddress. Zero custody, 0% gateway fees.', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'api_base_url'        => array(
-				'title'       => __( 'GhostBill API Base URL', 'ghostbill-woocommerce' ),
+				'title'       => __( 'GhostBill API Base URL', 'ghostbill-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'Server-to-server GhostBill URL (https://..., internal Docker URL, or local Tor proxy endpoint) used by PHP to fetch rates and create invoices.', 'ghostbill-woocommerce' ),
+				'description' => __( 'Server-to-server GhostBill URL (https://..., internal Docker URL, or local Tor proxy endpoint) used by PHP to fetch rates and create invoices.', 'ghostbill-for-woocommerce' ),
 				'placeholder' => 'https://pay.example.com',
 				'desc_tip'    => true,
 			),
 			'public_checkout_url' => array(
-				'title'       => __( 'Public Checkout Base URL', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Public Checkout Base URL', 'ghostbill-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'Optional browser-facing GhostBill base URL for Hosted Checkout /pay/{id}. Defaults to API Base URL when left blank.', 'ghostbill-woocommerce' ),
+				'description' => __( 'Optional browser-facing GhostBill base URL for Hosted Checkout /pay/{id}. Defaults to API Base URL when left blank.', 'ghostbill-for-woocommerce' ),
 				'placeholder' => 'https://pay.example.com',
 				'desc_tip'    => true,
 			),
 			'api_key'             => array(
-				'title'       => __( 'Merchant API Key', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Merchant API Key', 'ghostbill-for-woocommerce' ),
 				'type'        => 'password',
-				'description' => __( 'Your GhostBill API key (gb_live_... or gb_test_...). Stored in WordPress options (wp_options) and readable by site administrators or database access; restrict access to production credentials.', 'ghostbill-woocommerce' ),
+				'description' => __( 'Your GhostBill API key (gb_live_... or gb_test_...). Stored in WordPress options (wp_options) and readable by site administrators or database access; restrict access to production credentials.', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'webhook_secret'      => array(
-				'title'       => __( 'Webhook Signing Secret', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Webhook Signing Secret', 'ghostbill-for-woocommerce' ),
 				'type'        => 'password',
-				'description' => __( 'Merchant webhook_secret from POST /v1/merchants or dashboard, used to verify X-GhostBill-Signature (HMAC-SHA256).', 'ghostbill-woocommerce' ),
+				'description' => __( 'Merchant webhook_secret from POST /v1/merchants or dashboard, used to verify X-GhostBill-Signature (HMAC-SHA256).', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'checkout_mode'       => array(
-				'title'       => __( 'Checkout Presentation', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Checkout Presentation', 'ghostbill-for-woocommerce' ),
 				'type'        => 'select',
 				'default'     => 'hosted',
 				'options'     => array(
-					'hosted' => __( 'Redirect to GhostBill Hosted Pay Page (/pay/{id}) with live SSE QR', 'ghostbill-woocommerce' ),
-					'inline' => __( 'Inline Monero subaddress panel on WooCommerce Order Received page', 'ghostbill-woocommerce' ),
+					'hosted' => __( 'Redirect to GhostBill Hosted Pay Page (/pay/{id}) with live SSE QR', 'ghostbill-for-woocommerce' ),
+					'inline' => __( 'Inline Monero subaddress panel on WooCommerce Order Received page', 'ghostbill-for-woocommerce' ),
 				),
 				'desc_tip'    => true,
 			),
 			'expires_in'          => array(
-				'title'       => __( 'Invoice Expiry (Seconds)', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Invoice Expiry (Seconds)', 'ghostbill-for-woocommerce' ),
 				'type'        => 'number',
 				'default'     => '3600',
 				'custom_attributes' => array(
 					'min' => GhostBill_API_Client::MIN_EXPIRES_IN,
 					'max' => GhostBill_API_Client::MAX_EXPIRES_IN,
 				),
-				'description' => __( 'Allowed range: 600 to 86400 seconds (default 3600 = 1 hour).', 'ghostbill-woocommerce' ),
+				'description' => __( 'Allowed range: 600 to 86400 seconds (default 3600 = 1 hour).', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'webhook_tolerance'   => array(
-				'title'       => __( 'Webhook Replay Window (Seconds)', 'ghostbill-woocommerce' ),
+				'title'       => __( 'Webhook Replay Window (Seconds)', 'ghostbill-for-woocommerce' ),
 				'type'        => 'number',
 				'default'     => '300',
 				'custom_attributes' => array(
 					'min' => 30,
 					'max' => 3600,
 				),
-				'description' => __( 'Maximum allowed clock/delivery age on v2 webhook timestamps (default 300s).', 'ghostbill-woocommerce' ),
+				'description' => __( 'Maximum allowed clock/delivery age on v2 webhook timestamps (default 300s).', 'ghostbill-for-woocommerce' ),
 				'desc_tip'    => true,
 			),
 			'allow_legacy_v1'     => array(
-				'title'   => __( 'Legacy Webhook v1', 'ghostbill-woocommerce' ),
+				'title'   => __( 'Legacy Webhook v1', 'ghostbill-for-woocommerce' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Accept legacy v1 HMAC signatures (only needed for old GhostBill nodes; keep disabled in production)', 'ghostbill-woocommerce' ),
+				'label'   => __( 'Accept legacy v1 HMAC signatures (only needed for old GhostBill nodes; keep disabled in production)', 'ghostbill-for-woocommerce' ),
 				'default' => 'no',
 			),
 			'debug_log'           => array(
-				'title'   => __( 'Debug Logging', 'ghostbill-woocommerce' ),
+				'title'   => __( 'Debug Logging', 'ghostbill-for-woocommerce' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Write sanitized GhostBill gateway diagnostics to WooCommerce Status Logs', 'ghostbill-woocommerce' ),
+				'label'   => __( 'Write sanitized GhostBill gateway diagnostics to WooCommerce Status Logs', 'ghostbill-for-woocommerce' ),
 				'default' => 'no',
 			),
 		);
@@ -149,9 +149,9 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 			: home_url( '/?rest_route=/ghostbill/v1/webhook' );
 
 		echo '<div class="notice notice-info inline" style="margin:12px 0;padding:12px;">';
-		echo '<p><strong>' . esc_html__( 'GhostBill Webhook URL:', 'ghostbill-woocommerce' ) . '</strong> ';
+		echo '<p><strong>' . esc_html__( 'GhostBill Webhook URL:', 'ghostbill-for-woocommerce' ) . '</strong> ';
 		echo '<code>' . esc_html( $webhook_url ) . '</code></p>';
-		echo '<p>' . esc_html__( 'Set this URL in your GhostBill merchant configuration (PATCH /v1/merchants/me or Merchant Dashboard). Store currency must be XMR, USD, or EUR.', 'ghostbill-woocommerce' ) . '</p>';
+		echo '<p>' . esc_html__( 'Set this URL in your GhostBill merchant configuration (PATCH /v1/merchants/me or Merchant Dashboard). Store currency must be XMR, USD, or EUR.', 'ghostbill-for-woocommerce' ) . '</p>';
 		echo '</div>';
 
 		parent::admin_options();
@@ -201,7 +201,7 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 		$order = wc_get_order( $order_id );
 		if ( ! $order instanceof WC_Order ) {
 			if ( function_exists( 'wc_add_notice' ) ) {
-				wc_add_notice( __( 'Unable to locate order for Monero payment.', 'ghostbill-woocommerce' ), 'error' );
+				wc_add_notice( __( 'Unable to locate order for Monero payment.', 'ghostbill-for-woocommerce' ), 'error' );
 			}
 			return array( 'result' => 'failure' );
 		}
@@ -297,7 +297,7 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 			}
 			if ( function_exists( 'wc_add_notice' ) ) {
 				wc_add_notice(
-					__( 'Unable to initiate Monero payment at this moment. Please verify store currency or try again shortly.', 'ghostbill-woocommerce' ),
+					__( 'Unable to initiate Monero payment at this moment. Please verify store currency or try again shortly.', 'ghostbill-for-woocommerce' ),
 					'error'
 				);
 			}
@@ -329,28 +329,28 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 		$is_paid = $order->is_paid();
 		?>
 		<section class="woocommerce-ghostbill-instructions" style="margin:24px 0;padding:20px;border:1px solid #dcdcde;border-radius:6px;background:#f9f9fb;">
-			<h2 style="margin-top:0;"><?php echo esc_html__( 'Monero (XMR) Payment Details', 'ghostbill-woocommerce' ); ?></h2>
+			<h2 style="margin-top:0;"><?php echo esc_html__( 'Monero (XMR) Payment Details', 'ghostbill-for-woocommerce' ); ?></h2>
 			<?php if ( $is_paid ) : ?>
-				<p><strong><?php echo esc_html__( 'Status:', 'ghostbill-woocommerce' ); ?></strong> <?php echo esc_html__( 'Confirmed & Paid', 'ghostbill-woocommerce' ); ?></p>
+				<p><strong><?php echo esc_html__( 'Status:', 'ghostbill-for-woocommerce' ); ?></strong> <?php echo esc_html__( 'Confirmed & Paid', 'ghostbill-for-woocommerce' ); ?></p>
 			<?php else : ?>
-				<p><?php echo esc_html__( 'Send the exact XMR amount below to the dedicated Monero subaddress for this order.', 'ghostbill-woocommerce' ); ?></p>
+				<p><?php echo esc_html__( 'Send the exact XMR amount below to the dedicated Monero subaddress for this order.', 'ghostbill-for-woocommerce' ); ?></p>
 				<table class="shop_table" style="margin:12px 0;">
 					<tbody>
 						<tr>
-							<th><?php echo esc_html__( 'Exact Amount', 'ghostbill-woocommerce' ); ?></th>
+							<th><?php echo esc_html__( 'Exact Amount', 'ghostbill-for-woocommerce' ); ?></th>
 							<td><code><?php echo esc_html( $amount_xmr ); ?> XMR</code></td>
 						</tr>
 						<tr>
-							<th><?php echo esc_html__( 'Monero Subaddress', 'ghostbill-woocommerce' ); ?></th>
+							<th><?php echo esc_html__( 'Monero Subaddress', 'ghostbill-for-woocommerce' ); ?></th>
 							<td><code style="word-break:break-all;"><?php echo esc_html( $address ); ?></code></td>
 						</tr>
 						<tr>
-							<th><?php echo esc_html__( 'Invoice ID', 'ghostbill-woocommerce' ); ?></th>
+							<th><?php echo esc_html__( 'Invoice ID', 'ghostbill-for-woocommerce' ); ?></th>
 							<td><code><?php echo esc_html( $invoice_id ); ?></code></td>
 						</tr>
 						<?php if ( '' !== $expires_at ) : ?>
 						<tr>
-							<th><?php echo esc_html__( 'Expires At', 'ghostbill-woocommerce' ); ?></th>
+							<th><?php echo esc_html__( 'Expires At', 'ghostbill-for-woocommerce' ); ?></th>
 							<td><?php echo esc_html( $expires_at ); ?></td>
 						</tr>
 						<?php endif; ?>
@@ -359,7 +359,7 @@ class WC_Gateway_GhostBill extends WC_Payment_Gateway {
 				<?php if ( '' !== $checkout_url ) : ?>
 					<p style="margin-bottom:0;">
 						<a class="button alt" href="<?php echo esc_url( $checkout_url ); ?>">
-							<?php echo esc_html__( 'Open Live GhostBill Payment Page (QR)', 'ghostbill-woocommerce' ); ?>
+							<?php echo esc_html__( 'Open Live GhostBill Payment Page (QR)', 'ghostbill-for-woocommerce' ); ?>
 						</a>
 					</p>
 				<?php endif; ?>

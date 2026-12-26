@@ -448,7 +448,7 @@ event = webhooks.construct_event(payload=raw_body, headers=request.headers, secr
 
 ### WooCommerce Storefront Plugin
 
-For WordPress and WooCommerce merchants (`8.0+`, HPOS, and Block Checkout), install the drop-in plugin from [`integrations/woocommerce/ghostbill-woocommerce/`](../integrations/woocommerce/ghostbill-woocommerce/README.md) or download the plugin ZIP archive from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases). It handles `GET /v1/price`, `POST /v1/invoices`, hosted/inline checkout, and HMAC-SHA256 `v2` webhooks automatically via `POST /wp-json/ghostbill/v1/webhook`.
+For WordPress and WooCommerce merchants (`8.0+`, HPOS, and Block Checkout), install the drop-in plugin from [`integrations/woocommerce/ghostbill-for-woocommerce/`](../integrations/woocommerce/ghostbill-for-woocommerce/README.md) or download the plugin ZIP archive from [GitHub Releases](https://github.com/gexiro-global/ghostbill/releases). It handles `GET /v1/price`, `POST /v1/invoices`, hosted/inline checkout, and HMAC-SHA256 `v2` webhooks automatically via `POST /wp-json/ghostbill/v1/webhook`.
 
 ### WHMCS Hosting & VPN Billing Module
 

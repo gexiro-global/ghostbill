@@ -67,7 +67,7 @@ class GhostBill_API_Client {
 			throw new GhostBill_API_Exception( 'GhostBill base URL cannot be empty.' );
 		}
 
-		$parts = parse_url( $trimmed );
+		$parts = wp_parse_url( $trimmed );
 		if ( false === $parts || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
 			throw new GhostBill_API_Exception( 'Invalid GhostBill base URL format.' );
 		}
@@ -156,7 +156,7 @@ class GhostBill_API_Client {
 
 		$key = strtolower( $code );
 		if ( ! isset( $price_data[ $key ] ) || ! is_numeric( $price_data[ $key ] ) ) {
-			throw new GhostBill_API_Exception( 'GhostBill XMR price feed does not contain a rate for ' . $code . '.' );
+			throw new GhostBill_API_Exception( 'GhostBill XMR price feed does not contain a rate for ' . esc_html( $code ) . '.' );
 		}
 
 		$rate_str   = trim( (string) $price_data[ $key ] );
@@ -262,7 +262,7 @@ class GhostBill_API_Client {
 		if ( $status >= 300 && $status < 400 ) {
 			throw new GhostBill_API_Exception(
 				'GhostBill API returned an unexpected HTTP redirect; redirects are disabled to protect credentials.',
-				$status
+				absint( $status )
 			);
 		}
 
@@ -273,14 +273,14 @@ class GhostBill_API_Client {
 				$detail = ': ' . substr( trim( $decoded['detail'] ), 0, 200 );
 			}
 			throw new GhostBill_API_Exception(
-				'GhostBill API request failed with HTTP ' . $status . $detail,
-				$status
+				'GhostBill API request failed with HTTP ' . absint( $status ) . esc_html( $detail ),
+				absint( $status )
 			);
 		}
 
 		$decoded = json_decode( $raw_body, true );
 		if ( ! is_array( $decoded ) ) {
-			throw new GhostBill_API_Exception( 'GhostBill API returned invalid JSON.', $status );
+			throw new GhostBill_API_Exception( 'GhostBill API returned invalid JSON.', absint( $status ) );
 		}
 
 		return $decoded;
@@ -321,7 +321,7 @@ class GhostBill_API_Client {
 		$response = wp_remote_request( $url, $args );
 		if ( function_exists( 'is_wp_error' ) && is_wp_error( $response ) ) {
 			throw new GhostBill_API_Exception(
-				'GhostBill network error: ' . $response->get_error_message()
+				'GhostBill network error: ' . esc_html( $response->get_error_message() )
 			);
 		}
 

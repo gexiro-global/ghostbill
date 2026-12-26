@@ -10,8 +10,7 @@
  * Author URI:        https://ghostbill.org
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
- * Text Domain:       ghostbill-woocommerce
- * Domain Path:       /languages
+ * Text Domain:       ghostbill-for-woocommerce
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
  * WC tested up to:   11.4
@@ -104,7 +103,7 @@ add_filter(
 	'plugin_action_links_' . plugin_basename( __FILE__ ),
 	static function ( array $links ): array {
 		$settings_url  = admin_url( 'admin.php?page=wc-settings&tab=checkout&section=ghostbill' );
-		$settings_link = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'ghostbill-woocommerce' ) . '</a>';
+		$settings_link = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'ghostbill-for-woocommerce' ) . '</a>';
 		array_unshift( $links, $settings_link );
 		return $links;
 	}

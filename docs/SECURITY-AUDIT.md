@@ -13,7 +13,7 @@ This report summarizes source-level static analysis, dependency/secret scanning,
 - **Backend API & Workers (`backend/app/`)** - FastAPI application, SQLAlchemy models, authentication/session logic, rate limiter, settlement engine, chain reorg reversal, and webhook dispatcher
 - **Operator CLI (`cli/`)** - Administrative and merchant tooling
 - **Python SDK (`ghostbill-python/src/`)** - Synchronous (`GhostBill`), asynchronous (`AsyncGhostBill`), and HMAC-SHA256 webhook verification module (`ghostbill.webhooks`)
-- **WooCommerce Plugin (`integrations/woocommerce/ghostbill-woocommerce/`, `0.1.0`, `GPL-3.0-or-later`)** - Classic & Block Checkout, HPOS CRUD, WP REST webhook verifier, redirect-blocked HTTP client
+- **WooCommerce Plugin (`integrations/woocommerce/ghostbill-for-woocommerce/`, `0.1.0`, `GPL-3.0-or-later`)** - Classic & Block Checkout, HPOS CRUD, WP REST webhook verifier, redirect-blocked HTTP client
 - **WHMCS Module (`integrations/whmcs/ghostbill-whmcs/`, `0.1.0`, `Apache-2.0`)** - HMAC-signed checkout launcher, `GET /v1/invoices/{id}` authoritative callback processor, cURL redirect isolation
 - **Node.js / TypeScript SDK (`ghostbill-node/`, `0.1.0`, `Apache-2.0`)** - Zero-dep ESM client, strict `redirect: 'manual'` 3xx protection, TypeScript `.d.ts` definitions, `webhooks.constructEvent()` `v2`/`v1` verifier, and `examples/node_webhook_receiver.mjs`
 - **Production Runtime Controls** - Container isolation, Redis authentication, network egress proxy, and disabled OpenAPI exposure (`DEBUG=false`)
